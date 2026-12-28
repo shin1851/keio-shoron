@@ -1,0 +1,9 @@
+# ページに必要なものだけを入れる
+/*
+!/.gitignore
+!/.nojekyll
+!/index.html
+!/*.js
+!/*.css
+!/*.png
+!/*.webp

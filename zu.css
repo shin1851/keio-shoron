@@ -1,0 +1,67 @@
+/* 読解の図の画面。骨組みの図（.map）と書き込み（.txt など）の見た目は index.html のものをそのまま使う */
+
+/* 鍵になる関係。言葉は HTML、線と輪は SVG */
+.z-figs{padding-top:clamp(36px,5vw,62px)}
+#z-fig{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,470px),1fr));gap:44px 60px;margin-top:22px;align-items:start}
+.zf{margin:0;max-width:none;container-type:inline-size}
+.zf h3{font:700 24px/1.4 var(--min);margin-bottom:14px}
+.zf figcaption{font-size:15.5px;line-height:1.75;color:var(--ink);margin-top:14px}
+.z-ref{margin-right:.7em;font-family:var(--min);white-space:nowrap}.z-ref a{text-decoration:none;font-size:20px;padding:4px 3px;color:var(--red)}
+.zf svg{overflow:visible}.zf path{fill:none;stroke:var(--ink);stroke-width:2;vector-effect:non-scaling-stroke}
+.zf :is(b,span,p,li,i){word-break:auto-phrase;overflow-wrap:anywhere}
+.zl{background:var(--blue);color:#fff}.zr{background:var(--org);color:#1d1204}
+.z-vs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0;position:relative}
+.z-vs>*{padding:10px 18px 15px;line-height:1.55}.z-vs>b{font-weight:900;font-size:19px;padding-block:14px 12px;text-align:center}
+.z-vs>span{font-weight:700;text-align:center}
+.z-vs>i{grid-column:1/3;justify-self:center;font-style:normal;font-weight:700;font-size:14px;line-height:1.5;background:var(--bg);border-radius:99px;padding:2px 26px;position:relative;z-index:1;margin-bottom:-13px}
+.z-vs>i::before,.z-vs>i::after{content:"";position:absolute;top:50%;margin-top:-5px;border:5px solid transparent}.z-vs>i::before{left:6px;border-right-color:var(--ink)}.z-vs>i::after{right:6px;border-left-color:var(--ink)}
+.z-vs>i{background:var(--bg)}.z-vs>span{padding-top:20px}
+.z-vs{background:linear-gradient(90deg,var(--blue) 50%,var(--org) 50%);border-radius:10px;overflow:hidden}
+
+.z-flow{list-style:none;margin:0;padding:0}
+.z-flow li{margin-left:calc(var(--i)*7%);width:min(72%,21em)}
+.z-flow b{display:block;border:2px solid var(--ink);border-radius:8px;padding:11px 16px;font-weight:700;line-height:1.5}
+.z-flow li:last-child b{background:var(--ink);color:var(--bg);font-weight:900}
+.z-flow i{display:flex;align-items:center;min-height:40px;margin-left:24px;padding-left:18px;position:relative;font:600 16px/1.3 var(--kle);color:var(--red)}
+.z-flow i::before{content:"";position:absolute;left:0;top:0;bottom:7px;border-left:2px solid var(--ink)}
+.z-flow i::after{content:"";position:absolute;left:-5px;bottom:0;border:6px solid transparent;border-bottom:0;border-top:9px solid var(--ink)}
+
+.z-same{display:grid;grid-template-columns:minmax(0,1.25fr) 54px minmax(0,1fr);align-items:center}
+.z-same ul{list-style:none;margin:0;padding:0;display:grid;grid-auto-rows:1fr;gap:0}
+.z-same li{display:grid;align-items:center;justify-items:end;text-align:right;padding:9px 10px 9px 0;font:700 17px/1.5 var(--min)}
+.z-same svg{height:100%;width:100%}.z-same path{stroke:var(--vio)}
+.z-same>b{background:var(--vio);color:light-dark(#fff,#1c0b3a);border-radius:10px;padding:20px 16px;text-align:center;font-weight:900;font-size:18px;line-height:1.55}
+
+.z-move{display:grid;gap:0}
+.z-move p{line-height:1.6}
+.z-move .from{background:var(--soft);color:var(--sub);border-radius:8px;padding:14px 18px;font-weight:700;text-decoration:line-through 2px var(--red)}
+.z-move .by{justify-self:center;width:min(100%,20em);background:var(--org);color:#1d1204;font-weight:700;text-align:center;padding:12px 40px 34px;clip-path:polygon(14% 0,86% 0,86% 58%,100% 58%,50% 100%,0 58%,14% 58%);margin-block:6px}
+.z-move .to{background:var(--ink);color:var(--bg);border-radius:8px;padding:16px 18px;font-weight:900;font-size:18px}
+@container (min-width:560px){.z-move{grid-template-columns:minmax(0,1fr) minmax(0,.82fr) minmax(0,1.12fr);align-items:center}.z-move .by{margin:0 8px;padding:34px 44px 34px 12px;clip-path:polygon(0 16%,72% 16%,72% 0,100% 50%,72% 100%,72% 84%,0 84%);font-size:15px;line-height:1.5}}
+
+.z-tree{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));column-gap:14px}
+.z-tree p{border-radius:8px;padding:13px 16px;text-align:center;line-height:1.55;font-size:15.5px}
+.z-tree b{display:block;font-weight:900;font-size:18px}
+.z-tree>p:first-child{grid-column:1/-1;justify-self:center;background:light-dark(#2b2e36,#474d5a);color:#fff;min-width:46%}
+.z-tree svg{grid-column:1/-1;height:44px;width:100%}
+.z-tree svg+p{background:var(--blue);color:#fff}.z-tree svg+p+p{background:var(--org);color:#1d1204}.z-tree svg+p+p+p{background:var(--soft)}
+
+.z-wa{position:relative;max-width:470px;margin-inline:auto}
+.z-wa svg{display:block;width:100%;height:auto}.z-wa path{stroke:none;fill:var(--bg)}
+.z-wa p{position:absolute;top:50%;transform:translateY(-50%);width:29%;text-align:center;font-size:clamp(14px,3.6cqw,16px);line-height:1.5;color:#fff}
+.z-wa b{display:block;font-weight:900;margin-bottom:4px}
+.z-wa p:nth-of-type(1){left:4.5%}.z-wa p:nth-of-type(3){right:4.5%;color:#1d1204}
+.z-wa p:nth-of-type(2){left:37%;width:26%;color:var(--ink);font-size:clamp(15px,4cqw,18px)}
+
+/* 要約に使う段落 */
+.z-chizu{padding-top:clamp(36px,5vw,62px)}
+.z-hanrei{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.z-hanrei span{border-radius:6px;padding:4px 12px;font-size:14px;font-weight:700}
+#z-chi{list-style:none;margin:14px 0 0;padding:0}
+#z-chi li{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr);gap:4px 24px;align-items:center;border-top:1px solid var(--rule);padding-block:9px}
+#z-chi li>span{font-weight:700;line-height:1.5}#z-chi li b{font:700 24px/1 var(--min);margin-right:.5em}
+#z-chi li>div{display:flex;flex-wrap:wrap;gap:3px;width:max(calc(var(--w)*1%),180px);max-width:100%}
+#z-chi a{flex:var(--n) 1 0;min-width:32px;height:46px;display:grid;place-items:center;text-decoration:none;font:700 17px/1 var(--min)}
+.u2{background:var(--red);color:light-dark(#fff,#26000a)}#z-chi .u1,.z-hanrei .u1{box-shadow:inset 0 0 0 2px var(--red);color:var(--red)}#z-chi .u0,.z-hanrei .u0{background:var(--soft);color:var(--sub)}
+#z-body .side a{text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
+.z-next{margin-top:clamp(40px,5vw,64px)}.z-next p{margin-block:6px 16px}.z-next .btn{padding-inline:26px;text-decoration:none;background:#1d1204;color:#fff;border-color:#1d1204;font-size:17px;min-height:52px}
+@media(max-width:700px){#z-chi li{grid-template-columns:minmax(0,1fr)}#z-chi li>div{width:100%}.z-flow li{margin-left:calc(var(--i)*5%);width:80%}.z-vs>*{padding-inline:10px}.z-same{grid-template-columns:minmax(0,1.2fr) 34px minmax(0,1fr)}}
