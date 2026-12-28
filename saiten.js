@@ -338,9 +338,13 @@ function hello() {
 function tabIcon() {
   if (self !== top || still) return;
   const im = new Image(); im.onload = () => {
-    const F = Array.from({ length: 12 }, (_, i) => { const c = document.createElement('canvas'); c.width = c.height = 64; c.getContext('2d').drawImage(im, i * 64, 0, 64, 64, 0, 0, 64, 64); return c.toDataURL(); }), l = $('link[rel=icon]');
-    let n = 0; const step = () => { l.href = F[n % 12]; n++; setTimeout(step, n % 12 ? 70 : 3200); }; step();
-  }; im.src = 'icon-shine.png';
+    const F = Array.from({ length: 16 }, (_, i) => { const c = document.createElement('canvas'); c.width = c.height = 64; c.getContext('2d').drawImage(im, i * 64, 0, 64, 64, 0, 0, 64, 64); return c.toDataURL(); }), l = $('link[rel=icon]');
+    const rest = l.href; let n = 0, t;
+    /* 光が流れて（約1秒）、星が残った絵で少し休む。裏のタブではコマ送りが遅くなるので、光った絵で止めておく */
+    const step = () => { l.href = n < 16 ? F[n] : rest; n = (n + 1) % 17; t = setTimeout(step, n ? 65 : 1500); };
+    const go = () => { clearTimeout(t); n = 0; if (document.hidden) l.href = rest; else step(); };
+    document.addEventListener('visibilitychange', go); go();
+  }; im.src = 'icon-shine.png?v=2';
 }
 /* Claude のデスクトップアプリに「アプリとして入れた」ときのアイコン */
 async function dock() {
