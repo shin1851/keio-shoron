@@ -5,7 +5,7 @@ const S = { how: '', img: 0 }; /* img は一度に送れる画像の数。0 な�
 const relay = document.querySelector('meta[name="relay"]')?.content || '';
 let sample = null;
 const ready = (async () => {
-  if (relay) { S.how = 'relay'; S.img = 1; return S; }
+  if (relay && !window.claude?.use) { S.how = 'relay'; S.img = 1; return S; }
   try { sample = window.claude?.use ? await window.claude.use('sample') : null; } catch (e) { sample = null; }
   if (!sample) { S.how = 'hand'; return S; }
   try { const l = await sample.limits(); S.img = l.images ? l.images.maxCount : 0; } catch (e) { S.img = 0; }
@@ -26,7 +26,7 @@ const SAY = {
   prompt_too_large: '文章が長すぎます。答案に、ほかの文章が混ざっていないか確かめてください。',
   refused: 'Claude がこの内容への回答を控えました。答案と関係のない文が入っていないか確かめてください。',
   empty_completion: '返事が空でした。もう一度押してください。',
-  pass: '合言葉がちがいます。',
+  pass: '合言葉がちがいます。先生から聞いた合言葉を、「採点する」の上の欄に入れてください。',
   offline: 'インターネットにつながっていません。つながってから、もう一度押してください。',
   upstream_error: '通信が途中で切れました。もう一度押してください。'
 };

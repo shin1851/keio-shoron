@@ -78,6 +78,7 @@ async function readAll(id, how) {
   const work = async () => { while (i < P.length && !bad) { const j = i++; try { R.txt[j] = await AI.copy(P[j].blob, { signal: R.ctl.signal, on: one ? t => { if (vis() && ta.readOnly) { ta.value = t; ta.scrollTop = ta.scrollHeight; } } : null }); R.n++; show(); } catch (e) { bad = bad || e; R.ctl.abort(); } } };
   await Promise.all([work(), work()]);
   clearInterval(tm); delete rd[id]; ta.readOnly = false;
+  if (bad?.code === 'pass') aikotoba(true);
   if (bad) { if (vis()) { ta.value = ansOf(id); strips(); say('kotae', bad.code === 'cancelled' ? '中止しました。' : AI.say(bad), bad.code !== 'cancelled'); } count(); return false; }
   const t = R.txt.reduce(joinText, ''); P.length = 0;
   if (!t.trim()) { if (vis()) { ta.value = ansOf(id); say('kotae', '答案の文字が見つかりませんでした。原稿用紙の全体が、明るくまっすぐ写っている写真で試してください。', true); strips(); } return false; }
@@ -138,6 +139,7 @@ async function run(more) {
   if (rd[id]) while (rd[id]) await new Promise(r => setTimeout(r, 300)); else if (phs(id).length && !await readAll(id, 'set')) return;
   if (ID() !== id) return;
   if (AI.S.how === 'hand') return hand();
+  if (!aikotoba()) { say('go', '先生から聞いた合言葉を入れてください。', true); $('#aikotoba input').focus(); return; }
   const n = GRADE.genko(ansOf(id)).n;
   if (n < 40) { say('kotae', n ? '答案が短すぎて採点できません。書けたところまでを全部入れてください。' : '答案を入れてください。文章でも写真でも採点できます。', true); $('#kotae').focus(); return; }
   const r = J[id] = fresh(id, { ctl: new AbortController(), t0: Date.now() });
@@ -149,7 +151,7 @@ async function run(more) {
     const raw = await AI.askAll(GRADE.prompt(k, input(id, r)), { lack: t => GRADE.lack(k, GRADE.read(t), r.P), again: GRADE.again, on, signal: r.ctl.signal, have: r.raw });
     done(r, raw); ikasu(id);
   } catch (e) {
-    r.raw = e.text || r.raw; delete J[id];
+    r.raw = e.text || r.raw; delete J[id]; if (e.code === 'pass') aikotoba(true);
     const part = GRADE.read(r.raw).length > 2 && e.code !== 'refused' ? { ans: r.ans, raw: r.raw } : null;
     if (ID() === id) { result(); paper(); if (AI.gone(e)) { hand(); say('go', AI.say(e), true); } else say('go', e.code === 'cancelled' ? '中止しました。' : AI.say(e), e.code !== 'cancelled', part ? ['続きから採点する', () => run(part)] : null); }
   } finally { clearInterval(tm); count(); }
@@ -165,6 +167,13 @@ function done(r, raw) {
 }
 const top_ = () => { const y = $('#kami').getBoundingClientRect().top; if (y < 0 || y > innerHeight * .5) scrollTo({ top: scrollY + y - 14, behavior: still ? 'auto' : 'smooth' }); };
 $('#go').onclick = () => run();
+/* 中継サーバーを使うときの合言葉。一度入れれば、この端末に残る */
+function aikotoba(open) {
+  let f = $('#aikotoba'); if (AI.S.how !== 'relay') return true;
+  if (!f) { f = document.createElement('form'); f.id = 'aikotoba'; f.innerHTML = '<label>合言葉<input autocomplete="off" autocapitalize="off" spellcheck="false"></label>'; f.onsubmit = e => { e.preventDefault(); run(); }; $('input', f).oninput = e => AI.pass.set(e.target.value.trim()); $('#auto').prepend(f); f.hidden = !!AI.pass.get(); }
+  if (open || !AI.pass.get()) { f.hidden = false; $('input', f).value = AI.pass.get(); }
+  return !!AI.pass.get();
+}
 
 /* ── あなたの答案を生かした解答。採点のたびに、答案と採点の結果を渡して書いてもらう。字数は画面が数え、外れていたら二回まで書き直しを頼む ── */
 const KJ = {}, NG = {}; /* KJ 書いている途中のもの   NG 書けなかったわけ */
@@ -342,7 +351,7 @@ async function dock() {
 function start(d) {
   if (d?.S) take(d.S);
   route(true); hello(); tabIcon(); dock();
-  AI.ready.then(s => { document.documentElement.dataset.ai = s.how; kai(); });
+  AI.ready.then(s => { document.documentElement.dataset.ai = s.how; aikotoba(); kai(); });
 }
 const hot = window.claude?.hot;
 hot?.snapshot?.(() => ({ S }));
