@@ -9,3 +9,5 @@
 !/*.webp
 !/*.jpg
 !/chukei/
+!/api/
+!/package.json
