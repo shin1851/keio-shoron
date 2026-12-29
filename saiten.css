@@ -205,13 +205,13 @@
 #hello>.kei,#hello>figure{grid-area:1/1;transition:opacity .6s}
 #hello .kei{--t:1.7s;width:min(56vmin,400px);animation:arawa .3s ease-out backwards}
 #hello .kei::after,#hello .kei s{animation-iteration-count:1}
-#hello figure{margin:0;padding-inline:16px;display:grid;justify-items:center;gap:14px;opacity:0;text-align:center}
-#hello img{display:block;width:auto;height:auto;max-width:min(90vw,620px);max-height:calc(100vh - 270px);max-height:calc(100dvh - 270px);border-radius:6px}
-@media(max-width:700px){#hello figure{padding-bottom:60px}#hello img{max-height:calc(100vh - 310px);max-height:calc(100dvh - 310px)}}
-#hello figcaption{display:grid;gap:6px;max-width:34em}
-#hello q{quotes:"「" "」";font:400 clamp(19px,2.6vmin + 9px,28px)/1.7 "Yuji Syuku",var(--min);letter-spacing:.06em;text-wrap:balance;word-break:auto-phrase}
-#hello figcaption b{font:400 15px/1.5 "Yuji Syuku",var(--min)}
-#hello figcaption small{display:block;font-size:12px;font-weight:400;opacity:.7}
+/* 写真は画面いっぱいに。言葉は写真の下のほうに重ね、黒いぼかしの上に金色で書く（白黒の写真と色が混ざらない。顔にはかからない） */
+#hello figure{margin:0;position:relative;max-width:none;width:min(100vw,calc(100vh * 1144 / 1505));width:min(100vw,calc(100dvh * 1144 / 1505));opacity:0;text-align:center}
+#hello img{display:block;width:100%;height:auto}
+#hello figcaption{position:absolute;inset:auto 0 0;display:grid;justify-items:center;gap:6px;padding:64px 16px 18px;background:linear-gradient(#0000,#000c 34%,#000e);color:#ffd45e;text-shadow:0 1px 3px #000,0 0 10px #000}
+#hello q{quotes:"「" "」";max-width:100%;font:400 clamp(20px,3vmin + 8px,32px)/1.65 "Yuji Syuku",var(--min);letter-spacing:.06em;text-wrap:balance;word-break:auto-phrase}
+#hello figcaption b{font:400 16px/1.5 "Yuji Syuku",var(--min);color:#fff3d0}
+#hello figcaption small{display:block;font-size:11px;color:#d8d2c4}
 #hello button{position:absolute;right:16px;bottom:16px;font:inherit;font-size:14px;color:inherit;background:none;border:1px solid var(--rule);border-radius:99px;padding:8px 18px;cursor:pointer}
 #hello.shozo>.kei{opacity:0}#hello.shozo>figure{opacity:1}
 #hello.kieru{opacity:0;pointer-events:none}
