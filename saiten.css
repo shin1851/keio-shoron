@@ -200,14 +200,21 @@
 .nendo q{font-family:var(--min);quotes:"「" "」"}
 .moto2 li{border-top:1px solid var(--rule);padding-block:12px}.moto2 q{font-size:17px;line-height:1.75}.moto2 li>a{margin-left:.7em;white-space:nowrap;font-size:15px}.moto2 p{font-size:15px}
 
-/* 開いたとき。大きな「慶」が光ってから、左上の置き場所へ収まる */
-#hello{position:fixed;inset:0;z-index:20;background:var(--bg);display:grid;place-items:center;transition:background .5s;cursor:pointer}
-#hello .kei{--t:1.7s;width:min(56vmin,400px);transition:transform .55s cubic-bezier(.5,0,.2,1);transform-origin:0 0;animation:arawa .3s ease-out backwards}
+/* 開いたとき。大きな「慶」が光ってから、福澤諭吉の肖像に入れかわる */
+#hello{position:fixed;inset:0;z-index:20;background:var(--bg);display:grid;place-items:center;grid-template:minmax(0,1fr)/minmax(0,1fr);cursor:pointer;transition:opacity .5s}
+#hello>.kei,#hello>figure{grid-area:1/1;transition:opacity .6s}
+#hello .kei{--t:1.7s;width:min(56vmin,400px);animation:arawa .3s ease-out backwards}
 #hello .kei::after,#hello .kei s{animation-iteration-count:1}
-#hello.iku{background:transparent;pointer-events:none}
+#hello figure{margin:0;display:grid;justify-items:center;gap:12px;opacity:0;text-align:center}
+#hello img{display:block;width:auto;height:auto;max-width:min(90vw,620px);max-height:calc(100vh - 150px);max-height:calc(100dvh - 150px);border-radius:6px}
+#hello figcaption{font:600 20px/1.4 var(--min)}
+#hello figcaption small{display:block;font-size:12px;font-weight:400;opacity:.7}
+#hello button{position:absolute;right:16px;bottom:16px;font:inherit;font-size:14px;color:inherit;background:none;border:1px solid var(--rule);border-radius:99px;padding:8px 18px;cursor:pointer}
+#hello.shozo>.kei{opacity:0}#hello.shozo>figure{opacity:1}
+#hello.kieru{opacity:0;pointer-events:none}
 @keyframes arawa{from{opacity:0}}
 
 @media(max-width:1000px){.kami,.kaeshi{grid-template-columns:minmax(0,1fr);grid-template-rows:none}.kami{grid-template-areas:"t" "k" "a" "g" "d"}.kaeshi{grid-template-areas:"t" "r" "g" "s";row-gap:12px}.kaeshi .a2{margin-bottom:0}.genko{position:static}.sheet{--c:clamp(22px,calc((100cqw - 40px)/(var(--n)*1.43 - .43)),30px);margin-right:auto}.kj li{grid-template-columns:minmax(0,1fr)}
 .a1{min-height:0;contain:none}.hon{flex:none;max-height:340px;overflow:hidden;position:relative}.hon::after{content:"";position:absolute;inset:auto 0 0;height:110px;background:linear-gradient(#0000,var(--bg))}.open .hon{max-height:none}.open .hon::after{display:none}#hiraku{display:inline-grid;margin-top:8px}}
 @media(max-width:700px){.site .w{grid-template-columns:auto minmax(0,1fr)}.site .logo{grid-row:1}.site .na{font-size:18px}.omo{grid-column:1/3;margin-top:10px}.omo a{flex:1;padding-inline:4px;text-align:center}.omo a:not([aria-current]){background:var(--soft)}.nen{grid-column:1/3;grid-template-columns:repeat(4,minmax(0,1fr));margin-top:14px}.desk>.w{padding-inline:8px}.tabs{padding-inline:8px}.tabs a{flex:1;padding-inline:10px;text-align:center}.genko{margin-inline:-14px;padding-inline:8px}.hon{padding:8px 12px 14px 8px;font-size:16px}.hon p{padding-left:30px}.hai{flex-wrap:wrap}.hai span{flex-basis:calc(50% - 3px)}.wait .kei{width:80px}.ikasu .ans>div{grid-template-columns:minmax(0,1fr)}}
-@media(prefers-reduced-motion:reduce){.kei::after,.go.mae::after,.sheet .kaku::after,.new .ten :is(b,path),.new .akas li{animation:none}.kei s{animation:none;transform:scale(1)}#hello{display:none}}
+@media(prefers-reduced-motion:reduce){.kei::after,.go.mae::after,.sheet .kaku::after,.new .ten :is(b,path),.new .akas li{animation:none}.kei s{animation:none;transform:scale(1)}#hello,#hello>*{transition:none;animation:none}}

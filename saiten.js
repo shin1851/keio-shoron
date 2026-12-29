@@ -336,13 +336,22 @@ function route(first) {
 addEventListener('hashchange', () => route());
 document.addEventListener('click', e => { const a = e.target.closest('a[href^="#"]'); if (a && a.getAttribute('href') === location.hash && !/^#(saiten|zu$|kaisetsu$|20\d\d-)/.test(location.hash)) { e.preventDefault(); route(); } }); /* 同じ段落をもう一度押したとき */
 
-/* ── 金の「慶」。開いたときに大きく光り、左上へ収まる ── */
+/* ── 開いたとき。大きな金の「慶」が光り、そのあと福澤諭吉の肖像が5秒出る。押すかキーを打てば、すぐ閉じる ── */
 function hello() {
-  let seen = still || document.hidden; try { seen = seen || sessionStorage.getItem('keio-hello'); sessionStorage.setItem('keio-hello', '1'); } catch (e) { /* 毎回出てもよい */ }
-  if (seen) return;
-  const d = document.createElement('div'); d.id = 'hello'; d.setAttribute('aria-hidden', 'true'); d.innerHTML = '<i class="kei"><s></s><s></s></i>'; document.body.append(d);
-  const fly = setTimeout(() => { const a = d.firstChild, r = a.getBoundingClientRect(), t = $('#kei').getBoundingClientRect(); a.style.transform = `translate(${t.left - r.left}px,${t.top - r.top}px) scale(${t.width / r.width})`; d.classList.add('iku'); setTimeout(() => d.remove(), 620); }, 1150);
-  d.onclick = () => { clearTimeout(fly); d.remove(); };
+  if (document.getElementById('hello')) return;
+  const d = document.createElement('div'); d.id = 'hello';
+  d.innerHTML = '<i class="kei" aria-hidden="true"><s></s><s></s></i><figure><img src="fukuzawa.jpg" width="1024" height="1345" alt="福澤諭吉の肖像写真"><figcaption>福澤諭吉<small>国立国会図書館「近代日本人の肖像」より</small></figcaption></figure><button type="button">とばす</button>';
+  document.body.append(d);
+  const img = d.querySelector('img'), ready = img.decode().then(() => true, () => false);
+  let timer, gone = false;
+  const close = () => { if (gone) return; gone = true; clearTimeout(timer); removeEventListener('keydown', close); d.classList.add('kieru'); setTimeout(() => d.remove(), 520); };
+  d.onclick = close; addEventListener('keydown', close);
+  /* 「慶」が光り終わってから肖像へ。写真が届かないときは、待たせずに閉じる */
+  timer = setTimeout(async () => {
+    const ok = await Promise.race([ready, new Promise(r => setTimeout(r, 4000, false))]);
+    if (gone) return; if (!ok) return close();
+    d.classList.add('shozo'); timer = setTimeout(close, 5000);
+  }, still ? 0 : 1500);
 }
 /* タブのアイコンも光らせる（このページを単独で開いたときだけ。claude.ai の中では枠の外なので変えられない） */
 function tabIcon() {
@@ -364,7 +373,7 @@ async function dock() {
 /* ── 起動。新しい版に入れかわるときは、書きかけを引きつぐ ── */
 function start(d) {
   if (d?.S) take(d.S);
-  route(true); hello(); tabIcon(); dock();
+  route(true); if (!d?.S) hello(); tabIcon(); dock();
   AI.ready.then(s => { document.documentElement.dataset.ai = s.how; aikotoba(); kai(); });
 }
 const hot = window.claude?.hot;
