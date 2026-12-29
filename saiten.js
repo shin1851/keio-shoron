@@ -6,7 +6,7 @@ const still = matchMedia('(prefers-reduced-motion:reduce)').matches, flat = t =>
 
 /* ── 保存。答案と結果は「年度-設問」ごと、助言は設問ごと（ちがう年度で書いても引きつぐ） ── */
 const KEY = 'keio-shoron-2', OLD = 'keio-shoron-saiten';
-const S = { y: EX[0].id, k: 1, ans: {}, res: {}, mae: {}, prev: { 1: [], 2: [] } };
+const S = { y: EX[0].id, k: 1, ans: {}, res: {}, mae: {}, mita: {}, prev: { 1: [], 2: [] } };
 /* 課題文も画面で入れていた前の版の保存からは、2026年度の答案と結果だけを引きつぐ */
 function old(d) {
   if (typeof d?.kadai !== 'string') return d;
@@ -163,7 +163,7 @@ function done(r, raw) {
   if (s.total == null) throw { code: 'empty_completion', text: raw };
   if (k === 1) items.sort((a, b) => a.type === 'point' && b.type === 'point' ? (+a.no || 0) - (+b.no || 0) : 0);
   S.res[id] = { ans: r.ans, items: items.filter(x => !/^(jiku|bun)$/.test(x.type)), min: r.min, max: r.max, n: r.n, s, len, to: r.to, was: r.was, at: Date.now(), kai: g.bun.length > 2 ? g : null }; delete S.mae[id]; delete NG[id];
-  S.prev[k] = items.filter(x => x.type === 'next' && x.t).map(x => String(x.t)).slice(0, 3); save();
+  S.prev[k] = items.filter(x => x.type === 'next' && x.t).map(x => String(x.t)).slice(0, 3); S.mita[id.slice(0, 4)] = 1; save();
   if (ID() === id && !$('#saiten').hidden) { result(true); paper(); prev(); kijun(); top_(); }
 }
 const top_ = () => { const y = $('#kami').getBoundingClientRect().top; if (y < 0 || y > innerHeight * .5) scrollTo({ top: scrollY + y - 14, behavior: still ? 'auto' : 'smooth' }); };
@@ -318,7 +318,7 @@ function hand() {
 let zuBusy = null;
 function zuOpen(d) {
   const x = ZUAI.exam(d);
-  $('#v-kaisetsu').hidden = true; $('#yomitoku').hidden = false; ZUV.show(x);
+  $('#v-kaisetsu').hidden = true; $('#kagi').hidden = true; $('#yomitoku').hidden = false; ZUV.show(x);
   const h = d.zu.find(i => i.type === 'head'); $('#meta').textContent = x.year; $('#title').textContent = h.t; $('#lead').textContent = h.lead || '';
   $('#naka').innerHTML = ''; $('.z-next').hidden = true; $('#z-mine details').open = false;
   $('#yomitoku').scrollIntoView({ behavior: still ? 'auto' : 'smooth' });
@@ -382,6 +382,8 @@ async function zuMake(id) {
 /* ── 画面の行き来。#2025-1（採点）と #2025-zu（読解の図）が年度の入口。#z5・#p5 は、いまの年度の段落 ── */
 $('#nen').innerHTML = EX.map(x => `<a data-y="${x.id}"><b>${x.id}</b><span>${esc(x.tag)}</span></a>`).join('');
 const VIEW = { saiten: ['#saiten', '#m-saiten'], zu: ['#yomitoku', '#m-zu'], kaisetsu: ['#v-kaisetsu', '#m-zu'] };
+/* 読解の図は、その年度の答案を一度でも採点するまで見せない（採点の途中は見せる）。自分の文章の図は別 */
+const aita = y => !!S.mita[y] || [1, 2].some(k => J[y + '-' + k] || S.res[y + '-' + k] || S.mae[y + '-' + k]);
 const on = (e, v, c = 'page') => v ? e.setAttribute('aria-current', c) : e.removeAttribute('aria-current');
 let now = '';
 function route(first) {
@@ -399,6 +401,11 @@ function route(first) {
     const t = x.blocks ? { t: x.title, lead: x.lead } : x.zu.find(i => i.type === 'head'), J = x.blocks ? [['passage', '課題文'], ['q1', '設問<span class="rn">I</span> 要約'], ['q2', '設問<span class="rn">II</span> 意見']] : [['z-figs', '鍵になる関係'], ['z-dan', '要約に使う段落'], ['z-hon', '課題文への書き込み']];
     $('#meta').textContent = `${x.year}　${x.source}`; $('#title').textContent = t.t; $('#lead').textContent = t.lead; $('#naka').innerHTML = J.map(([i, t]) => `<a href="#${i}">${t}</a>`).join('');
     if (!x.blocks) { ZUV.show(x); $('#z-saiten').href = `#${ID()}`; }
+  }
+  const kagi = zu && !aita(S.y); $('#kagi').hidden = !kagi;
+  if (kagi) { /* 題や要約も答えの手がかりになるので、隠す */
+    for (const s of ['#yomitoku', '#v-kaisetsu']) $(s).hidden = true;
+    $('#title').textContent = '読解の図は、採点すると見られます'; $('#lead').textContent = ''; $('#naka').innerHTML = ''; $('#kagi a').href = `#${ID()}`;
   }
   const to = h && !/^(saiten|zu$|kaisetsu$|20\d\d-)/.test(h) ? document.getElementById(x.blocks ? h.replace(/^z(b?)(\d+)$/, (_, b, n) => (b || 'p') + n) : h) : null;
   if (to) { to.scrollIntoView(); if (to.classList.contains('para')) { to.classList.remove('hit'); void to.offsetWidth; to.classList.add('hit'); } } else if (moved && !first) scrollTo(0, 0);

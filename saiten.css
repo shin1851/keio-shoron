@@ -229,3 +229,4 @@
 .zu-ans{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,470px),1fr));gap:44px 60px;margin-bottom:22px;align-items:start}
 
 #yomi-zu{margin-block:36px}#yomi-zu h2{margin-bottom:14px}#yomi-zu .yz{margin:28px 0 12px;font-size:20px}#yomi-zu .btn{margin-top:18px;display:inline-block;text-decoration:none}
+#kagi{margin-block:36px}#kagi p{margin-bottom:18px}#kagi a{display:inline-block;text-decoration:none}
