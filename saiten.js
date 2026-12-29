@@ -175,10 +175,12 @@ for (const t of ['focus', 'click', 'input']) $('#kotae').addEventListener(t, () 
 function aikotoba(open) {
   let f = $('#aikotoba'); if (AI.S.how !== 'relay') return true;
   const ok = () => !!AI.pass.get() && yonda();
-  if (!f) { f = document.createElement('form'); f.id = 'aikotoba'; f.innerHTML = '<label>合言葉<input autocomplete="off" autocapitalize="off" spellcheck="false"></label><label class="yn"><input type="checkbox" id="yonda"><span><a href="#hogosha">はじめて使う人と保護者の方へ</a>を読みました。18歳未満なので保護者にも見せて、使う許可をもらいました（18歳以上の人は、読んだだけでかまいません）。</span></label><p class="say" id="say-ai" role="status"></p>'; $('#yonda', f).onchange = e => { try { localStorage.setItem('keio-shoron-yonda', e.target.checked ? '1' : ''); } catch (x) { /* 保存できなくても使える */ } aikotoba.v = e.target.checked; }; $('a', f).onclick = e => { e.preventDefault(); const d = $('#hogosha'); d.open = true; d.scrollIntoView({ behavior: still ? 'auto' : 'smooth' }); }; f.onsubmit = e => { e.preventDefault(); run(); }; $('input', f).oninput = e => AI.pass.set(e.target.value.trim()); $('#kotae-box').prepend(f); f.hidden = ok(); f.addEventListener('input', () => ok() && say('ai', '')); f.addEventListener('change', () => ok() && say('ai', '')); }
+  if (!f) { f = document.createElement('form'); f.id = 'aikotoba'; f.innerHTML = '<label>合言葉<input autocomplete="off" autocapitalize="off" spellcheck="false"></label><label class="yn"><input type="checkbox" id="yonda"><span><a href="#hogosha">はじめて使う人と保護者の方へ</a>を読みました。18歳未満なので保護者にも見せて、使う許可をもらいました（18歳以上の人は、読んだだけでかまいません）。</span></label><p class="say" id="say-ai" role="status"></p>'; $('#yonda', f).onchange = e => { try { localStorage.setItem('keio-shoron-yonda', e.target.checked ? '1' : ''); } catch (x) { /* 保存できなくても使える */ } aikotoba.v = e.target.checked; }; $('a', f).onclick = e => { e.preventDefault(); const d = $('#hogosha'); d.open = true; d.scrollIntoView({ behavior: still ? 'auto' : 'smooth' }); }; f.onsubmit = e => { e.preventDefault(); if (now !== 'eigo') run(); }; $('input', f).oninput = e => AI.pass.set(e.target.value.trim()); f.hidden = ok(); f.addEventListener('input', () => ok() && say('ai', '')); f.addEventListener('change', () => ok() && say('ai', '')); }
+  const box = $(now === 'eigo' ? '#eg-kagi' : '#kotae-box'); if (f.parentNode !== box) box.prepend(f); /* いま見ている画面に置く */
   if (open || !ok()) { f.hidden = false; $('input', f).value = AI.pass.get(); $('#yonda', f).checked = yonda(); }
   return ok();
 }
+window.KAGI = aikotoba;
 const yonda = () => { try { return !!localStorage.getItem('keio-shoron-yonda'); } catch (e) { return !!aikotoba.v; } };
 /* 答案に、本人の危ない状況が書かれているように読めたとき。採点を止めて、相談できる所を出す */
 const CHIGAU = '\n\n（この答案を書いた人は、画面の確認に「自分のいまのことではない」と答えた。ふつうに採点する。）';
@@ -381,7 +383,7 @@ async function zuMake(id) {
 
 /* ── 画面の行き来。#2025-1（採点）と #2025-zu（読解の図）が年度の入口。#z5・#p5 は、いまの年度の段落 ── */
 $('#nen').innerHTML = EX.map(x => `<a data-y="${x.id}"><b>${x.id}</b><span>${esc(x.tag)}</span></a>`).join('');
-const VIEW = { saiten: ['#saiten', '#m-saiten'], zu: ['#yomitoku', '#m-zu'], kaisetsu: ['#v-kaisetsu', '#m-zu'] };
+const VIEW = { saiten: ['#saiten', '#m-saiten'], zu: ['#yomitoku', '#m-zu'], eigo: ['#eigo', '#m-eigo'], kaisetsu: ['#v-kaisetsu', '#m-zu'] };
 /* 読解の図は、その年度の答案を一度でも採点するまで見せない（採点の途中は見せる）。自分の文章の図は別 */
 const aita = y => !!S.mita[y] || [1, 2].some(k => J[y + '-' + k] || S.res[y + '-' + k] || S.mae[y + '-' + k]);
 const on = (e, v, c = 'page') => v ? e.setAttribute('aria-current', c) : e.removeAttribute('aria-current');
@@ -389,13 +391,15 @@ let now = '';
 function route(first) {
   const h = location.hash.slice(1), m = h.match(/^(20\d\d)-(1|2|zu)$/), was = ID();
   if (m && exam(m[1])) { S.y = m[1]; if (m[2] !== 'zu') S.k = +m[2]; } else if (/^saiten-[12]$/.test(h)) S.k = +h.slice(-1); else if (/^(kaisetsu|passage|q[12]|[pb]\d+)$/.test(h)) S.y = '2026';
-  const x = X(), v = !h || /^(saiten|20\d\d-\d)/.test(h) ? 'saiten' : x.blocks ? 'kaisetsu' : 'zu', moved = v !== now, zu = v !== 'saiten'; now = v;
+  const x = X(), v = h === 'eigo' ? 'eigo' : !h || /^(saiten|20\d\d-\d)/.test(h) ? 'saiten' : x.blocks ? 'kaisetsu' : 'zu', moved = v !== now, zu = v === 'zu' || v === 'kaisetsu'; now = v;
   if (ID() !== was) { save(); $('#hand').hidden = true; $('#auto').hidden = false; say('go', ''); say('kotae', ''); }
   for (const s of new Set(Object.values(VIEW).flat())) $(s).hidden = !VIEW[v].includes(s);
-  on($('#to-saiten'), !zu); on($('#to-zu'), zu); $('#to-saiten').href = `#${ID()}`; $('#to-zu').href = `#${S.y}-zu`;
+  on($('#to-saiten'), v === 'saiten'); on($('#to-zu'), zu); on($('#to-eigo'), v === 'eigo'); $('#nen').hidden = v === 'eigo'; $('#to-saiten').href = `#${ID()}`; $('#to-zu').href = `#${S.y}-zu`;
   $$('#nen a').forEach(a => { a.href = `#${a.dataset.y}-${zu ? 'zu' : S.k}`; on(a, a.dataset.y === S.y, 'true'); });
   [1, 2].forEach(k => { $('#tab' + k).href = `#${S.y}-${k}`; on($('#tab' + k), k === S.k); });
   $('#z-mine').hidden = !zu || AI.S.how === 'hand'; $('.z-next').hidden = false;
+  if (v !== 'eigo' && $('#aikotoba')) aikotoba(); /* 英語の画面に移した合言葉の欄を戻す */
+  if (v === 'eigo') { $('#kagi').hidden = true; if (AI.S.how === 'relay') aikotoba(); if (moved && !first) scrollTo(0, 0); return; }
   if (!zu) fill();
   else {
     const t = x.blocks ? { t: x.title, lead: x.lead } : x.zu.find(i => i.type === 'head'), J = x.blocks ? [['passage', '課題文'], ['q1', '設問<span class="rn">I</span> 要約'], ['q2', '設問<span class="rn">II</span> 意見']] : [['z-figs', '鍵になる関係'], ['z-dan', '要約に使う段落'], ['z-hon', '課題文への書き込み']];

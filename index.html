@@ -5,12 +5,14 @@
 <meta name="relay" content="https://keio-shoron.vercel.app/api/relay">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>慶應文 小論文解説</title>
-<meta name="claude:search" content="慶應義塾大学文学部の小論文の過去問（2020〜2026年度）を自動で採点する学習ページ。年度を選び、自分の答案を文章か写真で入れると、縦書きの原稿用紙に赤が入り、設問の要求・論理性・誤字脱字を中心にした採点表と100点満点の点数、自分の答案を生かした解答、次に書くときの助言が出る。設問Iの要約と設問IIの意見論述に対応。課題文の対比や関係を図にし、本文に印と線を書き込んだ読解の図と、2026年度の解説つき。小論文添削、要約の採点、赤ペン、読解図、過去問解説。">
+<meta name="claude:search" content="慶應義塾大学文学部の小論文の過去問（2020〜2026年度）を自動で採点する学習ページ。年度を選び、自分の答案を文章か写真で入れると、縦書きの原稿用紙に赤が入り、設問の要求・論理性・誤字脱字を中心にした採点表と100点満点の点数、自分の答案を生かした解答、次に書くときの助言が出る。設問Iの要約と設問IIの意見論述に対応。課題文の対比や関係を図にし、本文に印と線を書き込んだ読解の図と、2026年度の解説つき。英語の初見問題を入れると、本文への書き込みと段階ヒントで解説し、質問にも答えるチャット。小論文添削、要約の採点、赤ペン、読解図、過去問解説。">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Klee+One:wght@600&family=Shippori+Mincho:wght@500;700&family=Zen+Kaku+Gothic+New:wght@500;700;900&family=Yuji+Syuku&display=swap" media="print" onload="this.media='all'">
 <script>if(self===top)new Image().src="icon-shine.png?v=2"</script>
 <link rel="icon" type="image/png" sizes="96x96" href="icon.png?v=2"><link rel="apple-touch-icon" href="icon-touch.png"><link rel="artifact-thumbnail" href="thumb.png">
-<link rel="stylesheet" href="saiten.css"><link rel="stylesheet" href="zu.css">
+<link rel="stylesheet" href="saiten.css">
+<link rel="stylesheet" href="eigo.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,500;8..60,700&display=swap"><link rel="stylesheet" href="zu.css">
 <style>
 :root{color-scheme:light dark;
 --bg:light-dark(#fff,#15171c);--ink:light-dark(#16181d,#eceef2);--sub:light-dark(#565b66,#a9afbb);--rule:light-dark(#d5d8de,#383d47);--soft:light-dark(#f1f2f4,#20232a);
@@ -146,11 +148,15 @@ footer{margin-top:64px;border-top:1px solid var(--rule);padding-block:20px 40px;
 <header class="site"><div class="w">
   <a class="logo" href="#saiten" aria-label="答案の採点へ"><i class="kei" id="kei"><s></s><s></s></i></a>
   <b class="na">慶應文 小論文解説</b>
-  <nav class="omo" aria-label="表示の切り替え"><a id="to-saiten" href="#saiten">採点</a><a id="to-zu" href="#zu">読解の図</a></nav>
+  <nav class="omo" aria-label="表示の切り替え"><a id="to-saiten" href="#saiten">採点</a><a id="to-zu" href="#zu">読解の図</a><a id="to-eigo" href="#eigo">英語</a></nav>
   <nav class="nen" id="nen" aria-label="年度"></nav>
   <div class="mi" id="m-saiten">
     <h1>答案の採点</h1>
     <p>年度を選び、自分の答案を文章か写真で入れてください。100点満点の点数と直すところ、あなたの答案を生かした解答が返ってきます。</p>
+  </div>
+  <div class="mi" id="m-eigo" hidden>
+    <h1>英語の解説</h1>
+    <p>初めて見る英語の問題を入れてください。抽象と具体、指示語、設問の根拠を本文に書き込み、ヒントを一つずつ出します。分からない所は、そのまま聞けます。</p>
   </div>
   <div class="mi top" id="m-zu" hidden>
     <p class="name" id="meta"></p>
@@ -195,16 +201,26 @@ footer{margin-top:64px;border-top:1px solid var(--rule);padding-block:20px 40px;
   <section class="w" id="kotae-zu" hidden></section>
   <section id="yomi-zu" hidden></section>
   <details class="w kijun" id="kijun" open></details>
-  <details class="w kijun hogosha" id="hogosha"><summary><h2>はじめて使う人と保護者の方へ</h2></summary><div class="hg">
-    <section><h3>採点するのは AI です</h3><p>点数、赤ペン、解答は、人ではなく AI（Anthropic 社の Claude）が作ります。まちがうことがあります。点数は目安にして、納得できないところは先生に聞いてください。</p></section>
-    <section><h3>送られるもの</h3><p>自動採点では、答案の文章と写真、図にする文章が、中継のサーバー（Vercel 社）を通って Anthropic 社へ送られます。中継のサーバーには、答案を残しません。Anthropic 社に届いたものは、原則30日以内に消え、AI の学習には使われません。決まりに反する内容と判定されたときや、法律で必要なときは、それより長く残ることがあります（<a href="https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data" target="_blank" rel="noopener">保存の決まり</a>、<a href="https://privacy.claude.com/en/articles/7996868-is-my-data-used-for-model-training" target="_blank" rel="noopener">学習の決まり</a>。どちらも英語）。</p></section>
-    <section><h3>この端末に残るもの</h3><p>答案、採点の結果、合言葉は、使った端末のブラウザの中だけに残ります。先生にも自動では届きません。家族や学校と共用の端末では、使い終わったら、ブラウザの設定でこのサイトのデータを消してください。</p></section>
-    <section><h3>書かないでほしいこと</h3><p>氏名、受験番号、学校名、住所、連絡先、ほかの人の個人的なことは、答案にも写真にも入れないでください。写真は、答案の部分だけを写してください。</p></section>
-    <section><h3>保護者の方へ</h3><p>18歳未満の人は、保護者の方がこの説明を読み、使ってよいと認めた場合だけ使えます。登録も料金もいりません。このページは大学入試の小論文の練習用で、ほかの話には答えないように指示しています。気になる返事が出たときや、使うのをやめるときは、合言葉を伝えた先生に知らせてください。</p></section>
-    <section><h3>つらいことがあるとき</h3><p>答案から、本人が危ない状況にあるように読めたときは、採点を止めて、次の窓口を案内します。AI の判断なので、見落とすことがあります。</p>
-      <ul class="mado" id="mado"><li><a href="tel:0120078310"><b>0120-0-78310</b></a><span>24時間子供SOSダイヤル（文部科学省）。毎日24時間、無料</span></li><li><a href="tel:0120997777"><b>0120-99-7777</b></a><span>チャイルドライン。18歳まで、毎日16時〜21時、無料（12月29日〜1月3日は休み）</span></li><li><a href="https://www.mhlw.go.jp/mamorouyokokoro/" target="_blank" rel="noopener"><b>まもろうよ こころ</b></a><span>電話や SNS で相談できる所の一覧（厚生労働省）</span></li></ul></section>
-  </div></details>
   <footer class="w">点数は、このページの基準による目安です。慶應義塾大学の採点基準は公表されていません。このページは個人の学習用で、大学とは関係ありません。</footer>
+</main>
+
+<main class="w" id="eigo" hidden>
+  <div id="eg-kagi"></div>
+  <div id="eg-log" aria-live="polite"></div>
+  <form id="eg-new">
+    <label class="lb" for="eg-q">英語の問題（本文と設問をそのまま）</label>
+    <textarea id="eg-q" rows="9" autocomplete="off" lang="en" placeholder="大問1つ分を貼るか、下のボタンで写真を選びます"></textarea>
+    <details><summary>解答があれば入れる（なくてもかまいません）</summary><label for="eg-a">解答</label><textarea id="eg-a" rows="3" autocomplete="off"></textarea></details>
+    <div class="acts"><label class="btn"><input type="file" id="eg-file" accept="image/*,.heic,.heif,.pdf" multiple>問題の写真を選ぶ</label><button class="btn key" id="eg-go" type="submit">解説する</button></div>
+  </form>
+  <form id="eg-ask" hidden>
+    <label class="lb" for="eg-toi">この問題について聞く</label>
+    <textarea id="eg-toi" rows="3" autocomplete="off" placeholder="例：第2段落の it は何を指すの？　問3はなぜ b ではだめなの？"></textarea>
+    <div class="acts"><button class="btn key" id="eg-send" type="submit">聞く</button><button class="btn thin" id="eg-reset" type="button">新しい問題にする</button></div>
+  </form>
+  <p class="say" id="say-eg" role="status"></p>
+  <div id="eg-mado"></div>
+  <p class="small">入れた問題と質問は AI（Claude）へ送られます。氏名などは入れないでください。AI の解説はまちがうことがあります。答えは、解答や先生と確かめてください。</p>
 </main>
 
 <section class="w" id="z-mine" hidden>
@@ -232,6 +248,16 @@ footer{margin-top:64px;border-top:1px solid var(--rule);padding-block:20px 40px;
   <footer class="w">図と書き込みは、このページで用意した読み方の一例です。本文と読み比べて使ってください。このページは個人の学習用で、大学とは関係ありません。</footer>
 </main>
 
+  <details class="w kijun hogosha" id="hogosha"><summary><h2>はじめて使う人と保護者の方へ</h2></summary><div class="hg">
+    <section><h3>採点するのは AI です</h3><p>点数、赤ペン、解答は、人ではなく AI（Anthropic 社の Claude）が作ります。まちがうことがあります。点数は目安にして、納得できないところは先生に聞いてください。</p></section>
+    <section><h3>送られるもの</h3><p>自動採点と英語の解説では、答案の文章と写真、図にする文章、英語の問題と質問が、中継のサーバー（Vercel 社）を通って Anthropic 社へ送られます。中継のサーバーには、答案を残しません。Anthropic 社に届いたものは、原則30日以内に消え、AI の学習には使われません。決まりに反する内容と判定されたときや、法律で必要なときは、それより長く残ることがあります（<a href="https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data" target="_blank" rel="noopener">保存の決まり</a>、<a href="https://privacy.claude.com/en/articles/7996868-is-my-data-used-for-model-training" target="_blank" rel="noopener">学習の決まり</a>。どちらも英語）。</p></section>
+    <section><h3>この端末に残るもの</h3><p>答案、採点の結果、合言葉は、使った端末のブラウザの中だけに残ります。先生にも自動では届きません。家族や学校と共用の端末では、使い終わったら、ブラウザの設定でこのサイトのデータを消してください。</p></section>
+    <section><h3>書かないでほしいこと</h3><p>氏名、受験番号、学校名、住所、連絡先、ほかの人の個人的なことは、答案にも写真にも入れないでください。写真は、答案の部分だけを写してください。</p></section>
+    <section><h3>保護者の方へ</h3><p>18歳未満の人は、保護者の方がこの説明を読み、使ってよいと認めた場合だけ使えます。登録も料金もいりません。このページは大学入試の小論文と英語の練習用で、ほかの話には答えないように指示しています。気になる返事が出たときや、使うのをやめるときは、合言葉を伝えた先生に知らせてください。</p></section>
+    <section><h3>つらいことがあるとき</h3><p>答案や質問から、本人が危ない状況にあるように読めたときは、採点や解説を止めて、次の窓口を案内します。AI の判断なので、見落とすことがあります。</p>
+      <ul class="mado" id="mado"><li><a href="tel:0120078310"><b>0120-0-78310</b></a><span>24時間子供SOSダイヤル（文部科学省）。毎日24時間、無料</span></li><li><a href="tel:0120997777"><b>0120-99-7777</b></a><span>チャイルドライン。18歳まで、毎日16時〜21時、無料（12月29日〜1月3日は休み）</span></li><li><a href="https://www.mhlw.go.jp/mamorouyokokoro/" target="_blank" rel="noopener"><b>まもろうよ こころ</b></a><span>電話や SNS で相談できる所の一覧（厚生労働省）</span></li></ul></section>
+  </div></details>
+
 <div id="v-kaisetsu" hidden>
 <section class="map" aria-label="課題文の骨組み"><div class="g" id="map"></div></section>
 <div>
@@ -255,6 +281,7 @@ footer{margin-top:64px;border-top:1px solid var(--rule);padding-block:20px 40px;
 <script src="zu-tsukuru.js"></script>
 <script src="zu-ai.js"></script>
 <script src="meigen.js"></script>
+<script src="eigo.js"></script>
 <script src="saiten.js"></script>
 </body>
 </html>

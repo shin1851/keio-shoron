@@ -35,15 +35,16 @@ if (relay && !window.claude?.use) SAY.usage_limit = '採点に使える今月の
 const say = e => SAY[e?.reason] || (navigator.onLine === false && e?.code !== 'cancelled' ? SAY.offline : SAY[e?.code]) || SAY.upstream_error;
 
 /* 聞く。input は文、または [{role, content}]。on には、そこまでの全文が届く */
-async function ask(input, { images = [], on, signal } = {}) {
+async function ask(input, { images = [], on, signal, mode } = {}) { /* mode 'eigo' は英語の解説。毎回あたらしく聞く */
   await ready;
   if (S.how === 'sample') {
     const o = { signal };
+    if (mode === 'eigo') o.cache = false;
     if (on) o.onText = ({ text }) => on(text);
     if (images.length) o.images = images;
     return (await sample(input, o)).text;
   }
-  if (S.how === 'relay') return viaRelay(input, images, on, signal);
+  if (S.how === 'relay') return viaRelay(input, images, on, signal, mode);
   throw { code: 'hand' };
 }
 
@@ -58,11 +59,11 @@ async function askAll(text, { lack, again, on, signal, have = '' }) {
 
 /* 中継サーバー。返事は少しずつ届く文章で、途中でつまずいたら最後に \x1e と {"code"} が付く */
 const pass = { get: () => { try { return localStorage.getItem('keio-shoron-pass') || ''; } catch (e) { return pass.v || ''; } }, set: v => { pass.v = v; try { localStorage.setItem('keio-shoron-pass', v); } catch (e) { /* 保存できなくても使える */ } } };
-async function viaRelay(input, images, on, signal) {
+async function viaRelay(input, images, on, signal, mode) {
   const b64 = b => new Promise((ok, ng) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => ng({ code: 'image_rejected' }); r.readAsDataURL(b); });
   let r;
   try {
-    r = await fetch(relay, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pass: pass.get(), input, images: await Promise.all(images.map(b64)) }), signal });
+    r = await fetch(relay, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pass: pass.get(), mode, input, images: await Promise.all(images.map(b64)) }), signal });
   } catch (e) { throw e.code ? e : { code: signal?.aborted ? 'cancelled' : 'upstream_error' }; }
   if (!r.ok) throw { code: (await r.json().catch(() => ({}))).code || 'upstream_error' };
   const rd = r.body.getReader(), dec = new TextDecoder(); let t = '';
