@@ -26,10 +26,12 @@ const SAY = {
   prompt_too_large: '文章が長すぎます。答案に、ほかの文章が混ざっていないか確かめてください。',
   refused: 'Claude がこの内容への回答を控えました。答案と関係のない文が入っていないか確かめてください。',
   empty_completion: '返事が空でした。もう一度押してください。',
+  soudan: '採点はいったん止めました。',
   pass: '合言葉がちがいます。先生から聞いた合言葉を、「採点する」の上の欄に入れてください。',
   offline: 'インターネットにつながっていません。つながってから、もう一度押してください。',
   upstream_error: '通信が途中で切れました。もう一度押してください。'
 };
+if (relay && !window.claude?.use) SAY.usage_limit = '採点に使える今月の分が終わりました。先生に伝えてください。';
 const say = e => SAY[e?.reason] || (navigator.onLine === false && e?.code !== 'cancelled' ? SAY.offline : SAY[e?.code]) || SAY.upstream_error;
 
 /* 聞く。input は文、または [{role, content}]。on には、そこまでの全文が届く */
@@ -69,6 +71,7 @@ async function viaRelay(input, images, on, signal) {
   const k = t.indexOf('\x1e');
   if (k >= 0) { let c = 'upstream_error'; try { c = JSON.parse(t.slice(k + 1)).code; } catch (e) { /* そのまま */ } throw { code: c, text: t.slice(0, k) }; }
   if (!t.trim()) throw { code: 'empty_completion' };
+  if (/^\s*【相談】/.test(t)) throw { code: 'soudan' };
   return t;
 }
 

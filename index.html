@@ -182,6 +182,7 @@ footer{margin-top:64px;border-top:1px solid var(--rule);padding-block:20px 40px;
       <div id="auto">
         <button class="go" id="go" type="button"><span>採点する</span></button>
         <p class="say" id="say-go" role="status"></p>
+        <section class="soudan" id="soudan" tabindex="-1" role="alert" hidden></section>
         <p class="small">入れた文章と写真は、採点のために AI（Claude）へ送られます。氏名と受験番号は入れないでください。</p>
       </div>
       <div class="hand" id="hand" hidden></div>
@@ -192,6 +193,15 @@ footer{margin-top:64px;border-top:1px solid var(--rule);padding-block:20px 40px;
   </section></div></div>
   <div id="kekka" hidden></div>
   <details class="w kijun" id="kijun" open></details>
+  <details class="w kijun hogosha" id="hogosha"><summary><h2>はじめて使う人と保護者の方へ</h2></summary><div class="hg">
+    <section><h3>採点するのは AI です</h3><p>点数、赤ペン、解答は、人ではなく AI（Anthropic 社の Claude）が作ります。まちがうことがあります。点数は目安にして、納得できないところは先生に聞いてください。</p></section>
+    <section><h3>送られるもの</h3><p>自動採点では、答案の文章と写真が、中継のサーバー（Cloudflare 社）を通って Anthropic 社へ送られます。中継のサーバーには、答案を残しません。Anthropic 社に届いたものは、原則30日以内に消え、AI の学習には使われません。決まりに反する内容と判定されたときや、法律で必要なときは、それより長く残ることがあります（<a href="https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data" target="_blank" rel="noopener">保存の決まり</a>、<a href="https://privacy.claude.com/en/articles/7996868-is-my-data-used-for-model-training" target="_blank" rel="noopener">学習の決まり</a>。どちらも英語）。</p></section>
+    <section><h3>この端末に残るもの</h3><p>答案、採点の結果、合言葉は、使った端末のブラウザの中だけに残ります。先生にも自動では届きません。家族や学校と共用の端末では、使い終わったら、ブラウザの設定でこのサイトのデータを消してください。</p></section>
+    <section><h3>書かないでほしいこと</h3><p>氏名、受験番号、学校名、住所、連絡先、ほかの人の個人的なことは、答案にも写真にも入れないでください。写真は、答案の部分だけを写してください。</p></section>
+    <section><h3>保護者の方へ</h3><p>18歳未満の人は、保護者の方がこの説明を読み、使ってよいと認めた場合だけ使えます。登録も料金もいりません。このページは大学入試の小論文の練習用で、ほかの話には答えないように指示しています。気になる返事が出たときや、使うのをやめるときは、合言葉を伝えた先生に知らせてください。</p></section>
+    <section><h3>つらいことがあるとき</h3><p>答案から、本人が危ない状況にあるように読めたときは、採点を止めて、次の窓口を案内します。AI の判断なので、見落とすことがあります。</p>
+      <ul class="mado" id="mado"><li><a href="tel:0120078310"><b>0120-0-78310</b></a><span>24時間子供SOSダイヤル（文部科学省）。毎日24時間、無料</span></li><li><a href="tel:0120997777"><b>0120-99-7777</b></a><span>チャイルドライン。18歳まで、毎日16時〜21時、無料（12月29日〜1月3日は休み）</span></li><li><a href="https://www.mhlw.go.jp/mamorouyokokoro/" target="_blank" rel="noopener"><b>まもろうよ こころ</b></a><span>電話や SNS で相談できる所の一覧（厚生労働省）</span></li></ul></section>
+  </div></details>
   <footer class="w">点数は、このページの基準による目安です。慶應義塾大学の採点基準は公表されていません。このページは個人の学習用で、大学とは関係ありません。</footer>
 </main>
 

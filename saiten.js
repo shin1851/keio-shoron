@@ -133,13 +133,13 @@ const ref = (s, r) => esc(s).replace(/[①-⑳㉑-㉟㊱-㊿]/g, c => `<a href="
 const toOf = x => x.blocks ? 'p' : 'z'; /* 段落の番号の行き先。2026年度は解説、ほかの年度は読解の図 */
 const fresh = (id, x) => ({ id, k: +id.slice(-1), ans: ansOf(id), items: [], raw: '', min: Q(id).min, max: Q(id).max, n: GRADE.genko(ansOf(id)).n, to: toOf(exam(id.slice(0, 4))), prev: S.prev[id.slice(-1)], P: Q(id).points || null, was: S.mae[id]?.total ?? null, ...x });
 const input = (id, r) => { const x = exam(id.slice(0, 4)), q = Q(id); return { q: toAI(q), ans: r.ans, n: r.n, min: q.min, max: q.max, prev: r.prev, points: q.points, kadai: x._no = x._no || ZU.numbered(ZU.hon(x).P), ref: GRADE.guide(x, +id.slice(-1)) }; };
-async function run(more) {
+async function run(more, chigau) {
   const id = ID(), k = S.k; if (J[id]) return;
-  say('go', ''); await AI.ready;
+  say('go', ''); $('#soudan').hidden = true; await AI.ready;
   if (rd[id]) while (rd[id]) await new Promise(r => setTimeout(r, 300)); else if (phs(id).length && !await readAll(id, 'set')) return;
   if (ID() !== id) return;
   if (AI.S.how === 'hand') return hand();
-  if (!aikotoba()) { say('go', '先生から聞いた合言葉を入れてください。', true); $('#aikotoba input').focus(); return; }
+  if (!aikotoba()) { const p = AI.pass.get(); say('go', p ? '説明を読んで、確認のしるしを付けてください。' : '先生から聞いた合言葉を入れてください。', true); $(p ? '#yonda' : '#aikotoba input').focus(); return; }
   const n = GRADE.genko(ansOf(id)).n;
   if (n < 40) { say('kotae', n ? '答案が短すぎて採点できません。書けたところまでを全部入れてください。' : '答案を入れてください。文章でも写真でも採点できます。', true); $('#kotae').focus(); return; }
   const r = J[id] = fresh(id, { ctl: new AbortController(), t0: Date.now() });
@@ -148,11 +148,12 @@ async function run(more) {
   const tm = setInterval(() => { if (ID() === id) $$('#ret .secs').forEach(e => e.textContent = Math.round((Date.now() - r.t0) / 1000) + '秒'); }, 500);
   try {
     let due = 0; const on = t => { r.raw = t; if (!due) due = requestAnimationFrame(() => { due = 0; if (J[id] === r) { const n = r.items.length; r.items = GRADE.tie(GRADE.read(r.raw), r.P); if (r.items.length !== n && ID() === id) { result(); if (r.items.some(x => /^(mark|err)$/.test(x.type))) paper('live'); } } }); };
-    const raw = await AI.askAll(GRADE.prompt(k, input(id, r)), { lack: t => GRADE.lack(k, GRADE.read(t), r.P), again: GRADE.again, on, signal: r.ctl.signal, have: r.raw });
+    const raw = await AI.askAll(GRADE.prompt(k, input(id, r)) + (chigau ? CHIGAU : ''), { lack: t => GRADE.lack(k, GRADE.read(t), r.P), again: GRADE.again, on, signal: r.ctl.signal, have: r.raw });
     done(r, raw); ikasu(id);
   } catch (e) {
     r.raw = e.text || r.raw; delete J[id]; if (e.code === 'pass') aikotoba(true);
     const part = GRADE.read(r.raw).length > 2 && e.code !== 'refused' ? { ans: r.ans, raw: r.raw } : null;
+    if (e.code === 'soudan') { if (ID() === id) { result(); paper(); soudan(); } return; }
     if (ID() === id) { result(); paper(); if (AI.gone(e)) { hand(); say('go', AI.say(e), true); } else say('go', e.code === 'cancelled' ? '中止しました。' : AI.say(e), e.code !== 'cancelled', part ? ['続きから採点する', () => run(part)] : null); }
   } finally { clearInterval(tm); count(); }
 }
@@ -170,9 +171,18 @@ $('#go').onclick = () => run();
 /* 中継サーバーを使うときの合言葉。一度入れれば、この端末に残る */
 function aikotoba(open) {
   let f = $('#aikotoba'); if (AI.S.how !== 'relay') return true;
-  if (!f) { f = document.createElement('form'); f.id = 'aikotoba'; f.innerHTML = '<label>合言葉<input autocomplete="off" autocapitalize="off" spellcheck="false"></label>'; f.onsubmit = e => { e.preventDefault(); run(); }; $('input', f).oninput = e => AI.pass.set(e.target.value.trim()); $('#auto').prepend(f); f.hidden = !!AI.pass.get(); }
-  if (open || !AI.pass.get()) { f.hidden = false; $('input', f).value = AI.pass.get(); }
-  return !!AI.pass.get();
+  const ok = () => !!AI.pass.get() && yonda();
+  if (!f) { f = document.createElement('form'); f.id = 'aikotoba'; f.innerHTML = '<label>合言葉<input autocomplete="off" autocapitalize="off" spellcheck="false"></label><label class="yn"><input type="checkbox" id="yonda"><span><a href="#hogosha">はじめて使う人と保護者の方へ</a>を読みました。18歳未満なので保護者にも見せて、使う許可をもらいました（18歳以上の人は、読んだだけでかまいません）。</span></label>'; $('#yonda', f).onchange = e => { try { localStorage.setItem('keio-shoron-yonda', e.target.checked ? '1' : ''); } catch (x) { /* 保存できなくても使える */ } aikotoba.v = e.target.checked; }; $('a', f).onclick = e => { e.preventDefault(); const d = $('#hogosha'); d.open = true; d.scrollIntoView({ behavior: still ? 'auto' : 'smooth' }); }; f.onsubmit = e => { e.preventDefault(); run(); }; $('input', f).oninput = e => AI.pass.set(e.target.value.trim()); $('#auto').prepend(f); f.hidden = ok(); }
+  if (open || !ok()) { f.hidden = false; $('input', f).value = AI.pass.get(); $('#yonda', f).checked = yonda(); }
+  return ok();
+}
+const yonda = () => { try { return !!localStorage.getItem('keio-shoron-yonda'); } catch (e) { return !!aikotoba.v; } };
+/* 答案に、本人の危ない状況が書かれているように読めたとき。採点を止めて、相談できる所を出す */
+const CHIGAU = '\n\n（この答案を書いた人は、画面の確認に「自分のいまのことではない」と答えた。ふつうに採点する。）';
+function soudan() {
+  const e = $('#soudan'); e.hidden = false;
+  e.innerHTML = `<h2>採点はいったん止めました</h2><p>答案に、つらいことや危ないことが書かれているように読めました。もし自分のことなら、点数より、あなたのほうが大切です。ひとりで抱えずに、信頼できる大人か、下の窓口に話してください。</p>${$('#mado').outerHTML.replace(' id="mado"', '')}<p>いま危険がせまっているときは、110番か119番へ。</p><button class="btn" type="button">自分のことではないので、採点を続ける</button>`;
+  $('button', e).onclick = () => { e.hidden = true; run(null, true); }; e.focus();
 }
 
 /* ── あなたの答案を生かした解答。採点のたびに、答案と採点の結果を渡して書いてもらう。字数は画面が数え、外れていたら二回まで書き直しを頼む ── */
@@ -288,7 +298,7 @@ function prev() {
 /* ── この画面から AI を使えないとき。指示文を写して自分の AI に渡し、返事を貼ってもらう ── */
 function hand() {
   const id = ID(), k = S.k, h = $('#hand'); $('#auto').hidden = true; h.hidden = false;
-  h.innerHTML = `<p class="say">この画面からは AI に直接頼めません。自分の AI（Claude など）を使うと、同じ採点ができます。</p><ol><li>指示文をコピーする。課題文と、上の欄に入れた答案も入ります。<br><button class="btn key" type="button">採点の指示文をコピー</button> <span class="say"></span></li><li>自分の AI に貼りつけて送る。答案が写真のときは、写真も一緒に送る。</li><li>返ってきた文章を、全部ここに貼る。<textarea rows="4" aria-label="AI の返事"></textarea></li></ol><button class="go" type="button"><span>採点結果を表示</span></button><p class="say" role="status"></p>`;
+  h.innerHTML = `<p class="say">この画面からは AI に直接頼めません。自分の AI（Claude など）を使うと、同じ採点ができます。Claude を使えるのは18歳以上の人です。18歳未満の人は、先生か保護者に頼んでください。</p><ol><li>指示文をコピーする。課題文と、上の欄に入れた答案も入ります。<br><button class="btn key" type="button">採点の指示文をコピー</button> <span class="say"></span></li><li>自分の AI に貼りつけて送る。答案が写真のときは、写真も一緒に送る。</li><li>返ってきた文章を、全部ここに貼る。<textarea rows="4" aria-label="AI の返事"></textarea></li></ol><button class="go" type="button"><span>採点結果を表示</span></button><p class="say" role="status"></p>`;
   const [c, g] = $$('button', h), ta = $('textarea', h), msg = $$('.say', h);
   c.onclick = () => { const t = GRADE.prompt(k, { ...input(id, fresh(id)), kai: true }); navigator.clipboard.writeText(t).then(() => { msg[1].textContent = 'コピーしました'; }, () => { ta.value = t; ta.select(); msg[1].textContent = '下の欄に出しました。全部選んでコピーし、返事と入れかえてください。'; }); };
   g.onclick = () => {
