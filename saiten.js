@@ -168,11 +168,14 @@ function done(r, raw) {
 }
 const top_ = () => { const y = $('#kami').getBoundingClientRect().top; if (y < 0 || y > innerHeight * .5) scrollTo({ top: scrollY + y - 14, behavior: still ? 'auto' : 'smooth' }); };
 $('#go').onclick = () => run();
+/* 答案を打ち込もうとしたときに、合言葉がまだなら知らせる */
+for (const t of ['focus', 'click', 'input']) $('#kotae').addEventListener(t, () => { if (!aikotoba()) say('ai', AI.pass.get() ? '採点には、確認のしるしが必要です。' : '合言葉が必要です。先生から聞いた合言葉を、上の欄に入れてください。', true); });
+
 /* 中継サーバーを使うときの合言葉。一度入れれば、この端末に残る */
 function aikotoba(open) {
   let f = $('#aikotoba'); if (AI.S.how !== 'relay') return true;
   const ok = () => !!AI.pass.get() && yonda();
-  if (!f) { f = document.createElement('form'); f.id = 'aikotoba'; f.innerHTML = '<label>合言葉<input autocomplete="off" autocapitalize="off" spellcheck="false"></label><label class="yn"><input type="checkbox" id="yonda"><span><a href="#hogosha">はじめて使う人と保護者の方へ</a>を読みました。18歳未満なので保護者にも見せて、使う許可をもらいました（18歳以上の人は、読んだだけでかまいません）。</span></label>'; $('#yonda', f).onchange = e => { try { localStorage.setItem('keio-shoron-yonda', e.target.checked ? '1' : ''); } catch (x) { /* 保存できなくても使える */ } aikotoba.v = e.target.checked; }; $('a', f).onclick = e => { e.preventDefault(); const d = $('#hogosha'); d.open = true; d.scrollIntoView({ behavior: still ? 'auto' : 'smooth' }); }; f.onsubmit = e => { e.preventDefault(); run(); }; $('input', f).oninput = e => AI.pass.set(e.target.value.trim()); $('#auto').prepend(f); f.hidden = ok(); }
+  if (!f) { f = document.createElement('form'); f.id = 'aikotoba'; f.innerHTML = '<label>合言葉<input autocomplete="off" autocapitalize="off" spellcheck="false"></label><label class="yn"><input type="checkbox" id="yonda"><span><a href="#hogosha">はじめて使う人と保護者の方へ</a>を読みました。18歳未満なので保護者にも見せて、使う許可をもらいました（18歳以上の人は、読んだだけでかまいません）。</span></label><p class="say" id="say-ai" role="status"></p>'; $('#yonda', f).onchange = e => { try { localStorage.setItem('keio-shoron-yonda', e.target.checked ? '1' : ''); } catch (x) { /* 保存できなくても使える */ } aikotoba.v = e.target.checked; }; $('a', f).onclick = e => { e.preventDefault(); const d = $('#hogosha'); d.open = true; d.scrollIntoView({ behavior: still ? 'auto' : 'smooth' }); }; f.onsubmit = e => { e.preventDefault(); run(); }; $('input', f).oninput = e => AI.pass.set(e.target.value.trim()); $('#kotae-box').prepend(f); f.hidden = ok(); f.addEventListener('input', () => ok() && say('ai', '')); f.addEventListener('change', () => ok() && say('ai', '')); }
   if (open || !ok()) { f.hidden = false; $('input', f).value = AI.pass.get(); $('#yonda', f).checked = yonda(); }
   return ok();
 }
