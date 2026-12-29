@@ -21,7 +21,7 @@ const same = async (a, b) => { const h = async s => new Uint8Array(await crypto.
 function messages(input, images, eigo) { /* 英語は質問が続くので、やりとりを長く受ける */
   const L = typeof input === 'string' ? [{ role: 'user', content: input }] : input;
   if (!Array.isArray(L) || !(eigo ? L.length % 2 && L.length <= 21 : [1, 3].includes(L.length)) || !L.every((m, i) => m?.role === ['user', 'assistant'][i % 2] && typeof m.content === 'string' && m.content.trim())) return null;
-  if (L.reduce((s, m) => s + m.content.length, 0) > 60000 || !Array.isArray(images) || images.length > 1) return null;
+  if (L.reduce((s, m) => s + m.content.length, 0) > (eigo ? 200000 : 60000) || !Array.isArray(images) || images.length > 1) return null;
   const pic = images.map(u => /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(u)); if (!pic.every(Boolean)) return null;
   return L.map((m, i) => ({ role: m.role, content: i || !pic.length ? m.content : [...pic.map(p => ({ type: 'image', source: { type: 'base64', media_type: p[1], data: p[2] } })), { type: 'text', text: m.content }] }));
 }

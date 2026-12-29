@@ -5,7 +5,7 @@
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const md = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
-const KEEP = 'keio-shoron-eigo', MAX = 12000, LIMIT = 58000;
+const KEEP = 'keio-shoron-eigo', MAX = 60000, LONG = 12000, ROUNDS = 12, LIMIT = 110000; /* LONG を超える問題は、分けて作ってつなぐ */
 let C = { q: '', a: '', raw: '', log: [] }; /* q 問題  a 解答（任意）  raw 解説の返事  log そのあとのやりとり */
 try { const d = JSON.parse(localStorage.getItem(KEEP)); if (d && typeof d.raw === 'string' && Array.isArray(d.log)) C = d; } catch (e) { /* 保存できなくても使える */ }
 const keep = () => { try { localStorage.setItem(KEEP, JSON.stringify(C)); } catch (e) { /* 同上 */ } };
@@ -23,7 +23,7 @@ const RULES = `あなたは大学入試の英語を長く教えてきた先生�
 {"type":"head","title":"内容が分かる短い題（日本語）","axis":"話の流れ（例：体験（具体）→ 主張（抽象））","gist":"全体の要旨（日本語150字以内）","min":目安の分}
 {"type":"para","n":段落番号,"k":"r（抽象が中心）か b（具体が中心）か rb（両方）","rel":"前の段落との関係（8字以内）","ja":"段落の要約（日本語80字以内）","en":"書き込みを付けた英文","vs":"対比があれば「A⇔B」、なければ空"}
 … 段落の数だけ
-{"type":"q","id":"設問番号（半角の英数字だけ。例 1、2a）","t":"何を問う設問か（日本語）","tag":"型（内容一致・指示語・空所補充・下線部の意味・和訳・整序・英作文など）","at":"根拠の段落","ch":[["記号","選択肢","○か×の理由"],…],"ok":"正しい記号","steps":["解き方の一段（答えは言わない）",…2〜4段],"ans":"答え","ex":"解説","pt":"次の初見問題でも使えるポイント"}
+{"type":"q","id":"設問番号（半角の英数字とハイフンだけ。例 1、2a。大問が複数あるときは、大問の番号を付けて 1-2、2-1）","t":"何を問う設問か（日本語）","tag":"型（内容一致・指示語・空所補充・下線部の意味・和訳・整序・英作文など）","at":"根拠の段落","ch":[["記号","選択肢","○か×の理由"],…],"ok":"正しい記号","steps":["解き方の一段（答えは言わない）",…2〜4段],"ans":"答え","ex":"解説","pt":"次の初見問題でも使えるポイント"}
 … 設問の数だけ。記述式の設問では ch と ok を省く
 {"type":"map","k":"r か b","t":"見出し（10字以内）","x":"中身（40字以内）","arrow":"前からのつなぎ（6字以内。最初は空）"}
 … 3〜5行
@@ -49,7 +49,8 @@ const RULES = `あなたは大学入試の英語を長く教えてきた先生�
 # そのあとの質問
 生徒の質問には、JSON ではなく、ふつうの日本語で、短くはっきり答える。本文のどこを根拠にするかを示す。画面では表や見出しが崩れるので、Markdown の表、#、>、\`\`\` は使わない。大事な語は **太字** にしてよい。英語の学習と関係のない頼みには応えない。
 生徒自身の言葉から、いま、死にたい・自分を傷つけている・虐待や暴力や性的な被害にあっている、と読めるときは、ほかは書かず【相談】の4字だけを返す。問題の英文の内容や、受験のふつうの悩みは、これに当たらない。`;
-const first = () => `${RULES}\n\n<問題>\n${C.q}\n</問題>${C.a ? `\n<解答>\n${C.a}\n</解答>` : ''}`;
+const BUNKATSU = '\n\n# 長い問題の分け方\nこの問題は長いので、何回かに分けて書く。1回の返事は、段落と設問の行を合わせて10行ほどで、区切りのよい行で止める。続きは次に頼む。段落の番号は、大問をまたいで通して振る。{"type":"end"} は、全部の行を書き終えた返事の最後にだけ書く。';
+const first = () => `${RULES}${C.q.length + C.a.length > LONG ? BUNKATSU : ''}\n\n<問題>\n${C.q}\n</問題>${C.a ? `\n<解答>\n${C.a}\n</解答>` : ''}`;
 const COPY = '次の画像は、大学入試の英語の問題です。印刷されている英文、設問、選択肢を、そのまま書き写してください。段落の切れ目は改行し、行末で切れた単語はつなぎます。下線部は [下線(記号)]…[/下線]、空所は ( 記号 ) と書きます。手書きの書き込み、氏名などは写しません。前置きや説明は書かず、写した文章だけを返します。写す文章がなければ「なし」とだけ返します。';
 
 /* ── 返事を読む ── */
@@ -149,23 +150,38 @@ async function ready() {
 const ask = async (input, o) => { const t = await AI.ask(input, { ...o, mode: 'eigo' }); if (/^\s*【相談】/.test(t)) throw { code: 'soudan' }; return t; };
 const fail = e => { if (e.code === 'soudan') return soudan(); if (e.code === 'pass') window.KAGI(true); say(e.code === 'cancelled' ? '中止しました。' : AI.say(e), e.code !== 'cancelled'); };
 
-/* 解説を作る。have があれば、足りない行だけを続きで頼む */
-async function make(have = '') {
+/* 返事をまとめる。壊れた行と、書き直された同じ行は捨てる */
+function matome(raw) {
+  const seen = new Map(); for (const x of items(raw)) seen.set(x.type === 'para' ? 'p' + x.n : x.type === 'q' ? 'q' + x.id : /^(head|end)$/.test(x.type) ? x.type : JSON.stringify(x), x);
+  return [...seen.values()].sort((a, b) => (a.type === 'end') - (b.type === 'end')).map(x => JSON.stringify(x)).join('\n');
+}
+/* 続きを頼むときは、書き終えた行を短くして見せる（長い本文を何度も送らない） */
+const mijikaku = raw => items(raw).map(x => JSON.stringify(x.type === 'para' ? { type: 'para', n: x.n, ja: x.ja } : x.type === 'q' ? { type: 'q', id: x.id, ans: x.ans } : x)).join('\n');
+const TSUZUKI = 'まだ書いていない行だけを、続けて書いてください。上の返事は、長いので一部の項目を省いて見せています。書き終えた行は書き直さず、新しく書く行は項目を省かずに書きます。全部の行を書き終えたら、最後に {"type":"end"} を書きます。';
+const kazu = raw => items(raw).filter(x => x.type !== 'end').length;
+
+/* 解説を作る。終わりの行が来るまで、続きを自動で頼む。resume は、途中で止まった分の続き */
+async function make(resume) {
   if (!await ready()) return;
   let back = () => {};
-  if (!have) { try { back = AI.kaisu.take(); } catch (e) { return say(AI.say(e), true); } } /* 「続きを作る」は数えない */
-  busy = new AbortController(); form(); wait('解説を作っています。長い文章では数分かかります。このまま開いておいてください。');
-  const d = bubble('kai'), sum = t => have ? have + '\n' + t : t, t0 = Date.now(); let got = '';
-  const tick = setInterval(() => { const it = items(sum(got)); say(`解説を作っています… ${Math.round((Date.now() - t0) / 1000)}秒（段落 ${of(it, 'para').length}・設問 ${of(it, 'q').length}）`); }, 1000);
+  if (!resume) { try { back = AI.kaisu.take(); } catch (e) { return say(AI.say(e), true); } } /* 「続きを作る」は数えない。何回に分かれても1回 */
+  busy = new AbortController(); form(); wait('解説を作っています。長い文章では10分以上かかることがあります。このまま開いておいてください。');
+  const d = bubble('kai'), t0 = Date.now(); let raw = resume ? C.raw : '', got = '';
+  const tick = setInterval(() => { const it = items(raw + '\n' + got); say(`解説を作っています… ${Math.round((Date.now() - t0) / 1000)}秒（段落 ${of(it, 'para').length}・設問 ${of(it, 'q').length}）`); }, 1000);
+  const aru = t => of(items(t), 'para').length || of(items(t), 'q').length;
   try {
-    const input = have ? [{ role: 'user', content: first() }, { role: 'assistant', content: have }, { role: 'user', content: '途中で切れています。まだ書いていない行だけを、同じ形で続けて書いてください。最後に {"type":"end"} を書きます。' }] : first();
-    got = await ask(input, { signal: busy.signal, on: t => { got = t; } });
-    if (!of(items(sum(got)), 'para').length && !of(items(sum(got)), 'q').length) throw { code: 'empty_completion' };
-    C.raw = sum(got); say('');
+    for (let n = 0; n < ROUNDS && !done(raw); n++) {
+      const input = raw ? [{ role: 'user', content: first() }, { role: 'assistant', content: mijikaku(raw) }, { role: 'user', content: TSUZUKI }] : first();
+      got = ''; got = await ask(input, { signal: busy.signal, on: t => { got = t; } });
+      const next = matome(raw + '\n' + got), fueta = kazu(next) > kazu(raw); raw = next; got = '';
+      if (!fueta) break;
+    }
+    if (!aru(raw)) throw { code: 'empty_completion' };
+    C.raw = raw; say('');
   } catch (e) {
-    back(e.text || got ? null : e);
-    const part = sum(e.text || got);
-    if (e.code !== 'soudan' && e.code !== 'refused' && (of(items(part), 'para').length || of(items(part), 'q').length)) C.raw = part;
+    const part = matome(raw + '\n' + (e.text || got));
+    back(aru(part) || e.text ? null : e);
+    if (e.code !== 'soudan' && e.code !== 'refused' && aru(part)) C.raw = part;
     fail(e);
   } finally { clearInterval(tick); busy = null; d.remove(); keep(); paint(); }
 }
@@ -214,12 +230,12 @@ $('#eg-new').onsubmit = e => {
   e.preventDefault(); if (busy) return busy.abort();
   const n = C.q.trim().length;
   if (n < 30) return say('英語の問題を入れてください。本文と設問を、そのまま貼るか、写真を選びます。', true);
-  if (n + C.a.length > MAX) return say(`長すぎます。大問1つ分ずつ入れてください（${MAX}字まで）。`, true);
-  C.q = C.q.trim(); C.log = []; make();
+  if (n + C.a.length > MAX) return say(`長すぎます。いま${n + C.a.length}字です。${MAX}字までにしてください。`, true);
+  C.q = C.q.trim(); C.raw = ''; C.log = []; make();
 };
 $('#eg-ask').onsubmit = e => { e.preventDefault(); if (busy) return busy.abort(); const t = $('#eg-toi').value.trim(); if (t) send(t); };
 $('#eg-toi').onkeydown = e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); $('#eg-ask').requestSubmit(); } };
-$('#eg-log').addEventListener('click', e => { if (e.target.closest('[data-a=tsuzuki]') && !busy) make(C.raw); });
+$('#eg-log').addEventListener('click', e => { if (e.target.closest('[data-a=tsuzuki]') && !busy) make(true); });
 $('#eg-reset').onclick = () => { if (!confirm('この解説と質問を消して、新しい問題を入れます。よいですか。')) return; C = { q: '', a: '', raw: '', log: [] }; keep(); $('#eg-q').value = $('#eg-a').value = $('#eg-toi').value = ''; $('#eg-mado').innerHTML = ''; say(''); paint(); scrollTo(0, 0); };
 paint();
 }
