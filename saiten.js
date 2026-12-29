@@ -340,7 +340,7 @@ document.addEventListener('click', e => { const a = e.target.closest('a[href^="#
 function hello() {
   if (document.getElementById('hello')) return;
   const d = document.createElement('div'); d.id = 'hello';
-  d.innerHTML = '<i class="kei" aria-hidden="true"><s></s><s></s></i><figure><img src="fukuzawa.jpg?v=3" width="1282" height="1600" alt="福澤諭吉の肖像写真"><figcaption><q></q><b>福澤諭吉『学問のすすめ』</b><small>写真：国立国会図書館「近代日本人の肖像」</small></figcaption></figure><button type="button">とばす</button>';
+  d.innerHTML = '<i class="kei" aria-hidden="true"><s></s><s></s></i><figure><img src="fukuzawa.jpg?v=4" width="1130" height="1493" alt="福澤諭吉の肖像写真"><figcaption><q></q><b>福澤諭吉『学問のすすめ』</b><small>写真：1901年（明治34年）の諭吉（ウィキメディア・コモンズより）</small></figcaption></figure><button type="button">とばす</button>';
   /* 一日一言。その日のうちは同じ言葉で、日付が変わると次へ */
   const t = new Date(); d.querySelector('q').textContent = MEIGEN[Date.UTC(t.getFullYear(), t.getMonth(), t.getDate()) / 864e5 % MEIGEN.length];
   document.body.append(d);
