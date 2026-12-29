@@ -205,9 +205,12 @@
 #hello>.kei,#hello>figure{grid-area:1/1;transition:opacity .6s}
 #hello .kei{--t:1.7s;width:min(56vmin,400px);animation:arawa .3s ease-out backwards}
 #hello .kei::after,#hello .kei s{animation-iteration-count:1}
-#hello figure{margin:0;display:grid;justify-items:center;gap:12px;opacity:0;text-align:center}
-#hello img{display:block;width:auto;height:auto;max-width:min(90vw,620px);max-height:calc(100vh - 150px);max-height:calc(100dvh - 150px);border-radius:6px}
-#hello figcaption{font:600 20px/1.4 var(--min)}
+#hello figure{margin:0;padding-inline:16px;display:grid;justify-items:center;gap:14px;opacity:0;text-align:center}
+#hello img{display:block;width:auto;height:auto;max-width:min(90vw,620px);max-height:calc(100vh - 270px);max-height:calc(100dvh - 270px);border-radius:6px}
+@media(max-width:700px){#hello figure{padding-bottom:60px}#hello img{max-height:calc(100vh - 310px);max-height:calc(100dvh - 310px)}}
+#hello figcaption{display:grid;gap:6px;max-width:34em}
+#hello q{quotes:"「" "」";font:400 clamp(19px,2.6vmin + 9px,28px)/1.7 "Yuji Syuku",var(--min);letter-spacing:.06em;text-wrap:balance;word-break:auto-phrase}
+#hello figcaption b{font:400 15px/1.5 "Yuji Syuku",var(--min)}
 #hello figcaption small{display:block;font-size:12px;font-weight:400;opacity:.7}
 #hello button{position:absolute;right:16px;bottom:16px;font:inherit;font-size:14px;color:inherit;background:none;border:1px solid var(--rule);border-radius:99px;padding:8px 18px;cursor:pointer}
 #hello.shozo>.kei{opacity:0}#hello.shozo>figure{opacity:1}
