@@ -224,6 +224,7 @@ function kai(id = ID()) {
 const aka = (m, j, r) => `<li data-j="${j}"${m.good ? ' class="ok"' : ''}><button type="button" aria-label="${j + 1}番の場所を原稿用紙で見る">${j + 1}</button><p class="hd">${m.good ? 'よいところ' : m.kind ? '誤字脱字' : '直すところ'}　${esc(m.kind ? `${m.kind}　−${m.cut}点` : m.k)}</p>${m.kind ? `<p class="ji"><s>${esc(m.q)}</s><b>${esc(m.fix)}</b></p>` : `<q>${esc(String(m.q || '').replace(/^[「『]|[」』]$/g, ''))}</q><p>${ref(m.c, r)}</p>${!m.good && m.fix ? `<p class="naosu"><span>→</span>${esc(m.fix)}</p>` : ''}`}</li>`;
 const H3 = ['×', '△', '○'], hantei = (g, w) => `<span class="hantei" role="img" aria-label="${w[g]}">${H3[g]}</span>`, lv = v => Math.min(2, Math.max(0, Math.round(+v || 0))), pt = v => Math.round(v * 10) / 10;
 function result(isNew) {
+  queueMicrotask(zuAns);
   const id = ID(), k = S.k, j = J[id], r = j || S.res[id], A = $('#ret'), B = $('#ret2'), K = $('#kekka'), m = S.mae[id];
   $('#kami').classList.toggle('kaeshi', !!r); $('#kami').classList.toggle('new', !!(isNew || j));
   $$('#kami>.in').forEach(e => e.hidden = !!r); A.hidden = B.hidden = !r; K.hidden = !r || !!j;
@@ -310,6 +311,58 @@ function hand() {
   };
 }
 
+/* ── AI で作る図（zu-ai.js） ── */
+let zuBusy = null;
+function zuOpen(d) {
+  const x = ZUAI.exam(d);
+  $('#v-kaisetsu').hidden = true; $('#yomitoku').hidden = false; ZUV.show(x);
+  const h = d.zu.find(i => i.type === 'head'); $('#meta').textContent = x.year; $('#title').textContent = h.t; $('#lead').textContent = h.lead || '';
+  $('#naka').innerHTML = ''; $('.z-next').hidden = true; $('#z-mine details').open = false;
+  $('#yomitoku').scrollIntoView({ behavior: still ? 'auto' : 'smooth' });
+}
+function zuReady() {
+  $('#z-mine').hidden = AI.S.how === 'hand' || $('#m-zu').hidden;
+  const k = $('#z-kept'), make = $('#z-make'); k.hidden = !ZUAI.kept();
+  k.onclick = () => zuOpen(ZUAI.kept());
+  make.onclick = async () => {
+    if (zuBusy) return zuBusy.abort();
+    const text = $('#z-text').value.trim(), bad = ZUAI.check(text);
+    if (bad) return say('z', bad, true);
+    if (!aikotoba()) return say('z', '先に「採点」の画面で、合言葉と確認のしるしを入れてください。', true);
+    zuBusy = new AbortController(); make.textContent = '中止'; say('z', '図を作っています。1〜2分かかります。');
+    try { const d = await ZUAI.passage(text, { signal: zuBusy.signal }); ZUAI.keep(d); k.hidden = false; say('z', 'できました。'); if (!$('#z-mine').hidden) zuOpen(d); }
+    catch (e) { if (e.code === 'soudan') return zuSoudan('z'); if (e.code === 'pass') aikotoba(true); say('z', e.code === 'cancelled' ? '中止しました。' : AI.say(e), e.code !== 'cancelled'); }
+    finally { zuBusy = null; make.textContent = '図を作る'; }
+  };
+}
+function zuSoudan(f) {
+  say(f, '図づくりは止めました。つらいことや危ないことがあるなら、ひとりで抱えずに、信頼できる大人か、下の窓口に話してください。', true);
+  const e = $('#say-' + f); e.parentElement.querySelectorAll('.zu-mado').forEach(x => x.remove());
+  e.insertAdjacentHTML('afterend', `<div class="zu-mado">${$('#mado').outerHTML.replace(' id="mado"', '')}</div>`);
+}
+const ZJ = {}; /* 答案の図を作っている最中のもの */
+function zuAns() {
+  const id = ID(), r = S.res[id], e = $('#kotae-zu');
+  e.hidden = !r || !!J[id] || !AI.S.how || (AI.S.how === 'hand' && !r.zu); if (e.hidden) return;
+  e.innerHTML = `<h2>あなたの答案の図</h2>${r.zu ? `<div class="zu-ans">${r.zu.map(f => ZUV.fig(f, 0)).join('')}</div>` : '<p>答案の流れと、課題文とのずれを図にします。</p>'}
+    ${AI.S.how === 'hand' ? '' : `<button class="btn" type="button"${ZJ[id] ? ' disabled' : ''}>${ZJ[id] ? '作っています…' : r.zu ? '図を作り直す' : '自分の答案の図を作る'}</button>`}<p class="say" id="say-za" role="status"></p>`;
+  const b = $('button', e); if (b) b.onclick = () => zuMake(id);
+}
+async function zuMake(id) {
+  const r = S.res[id]; if (!r || ZJ[id]) return;
+  if (!aikotoba()) return say('za', '合言葉と確認のしるしを入れてから、もう一度押してください。', true);
+  ZJ[id] = 1; zuAns(); let bad = null;
+  const x = exam(id.slice(0, 4));
+  try { const zu = await ZUAI.answer(x._no = x._no || ZU.numbered(ZU.hon(x).P), toAI(Q(id)), r.ans, {}); if (S.res[id] === r) { r.zu = zu; save(); } }
+  catch (e) { bad = e; }
+  delete ZJ[id];
+  if (ID() !== id) return;
+  zuAns(); if (!bad) return;
+  if (bad.code === 'soudan') return zuSoudan('za');
+  if (bad.code === 'pass') aikotoba(true);
+  say('za', AI.say(bad), true);
+}
+
 /* ── 画面の行き来。#2025-1（採点）と #2025-zu（読解の図）が年度の入口。#z5・#p5 は、いまの年度の段落 ── */
 $('#nen').innerHTML = EX.map(x => `<a data-y="${x.id}"><b>${x.id}</b><span>${esc(x.tag)}</span></a>`).join('');
 const VIEW = { saiten: ['#saiten', '#m-saiten'], zu: ['#yomitoku', '#m-zu'], kaisetsu: ['#v-kaisetsu', '#m-zu'] };
@@ -324,6 +377,7 @@ function route(first) {
   on($('#to-saiten'), !zu); on($('#to-zu'), zu); $('#to-saiten').href = `#${ID()}`; $('#to-zu').href = `#${S.y}-zu`;
   $$('#nen a').forEach(a => { a.href = `#${a.dataset.y}-${zu ? 'zu' : S.k}`; on(a, a.dataset.y === S.y, 'true'); });
   [1, 2].forEach(k => { $('#tab' + k).href = `#${S.y}-${k}`; on($('#tab' + k), k === S.k); });
+  $('#z-mine').hidden = !zu || AI.S.how === 'hand'; $('.z-next').hidden = false;
   if (!zu) fill();
   else {
     const t = x.blocks ? { t: x.title, lead: x.lead } : x.zu.find(i => i.type === 'head'), J = x.blocks ? [['passage', '課題文'], ['q1', '設問<span class="rn">I</span> 要約'], ['q2', '設問<span class="rn">II</span> 意見']] : [['z-figs', '鍵になる関係'], ['z-dan', '要約に使う段落'], ['z-hon', '課題文への書き込み']];
@@ -376,7 +430,7 @@ async function dock() {
 function start(d) {
   if (d?.S) take(d.S);
   route(true); if (!d?.S) hello(); tabIcon(); dock();
-  AI.ready.then(s => { document.documentElement.dataset.ai = s.how; aikotoba(); kai(); });
+  AI.ready.then(s => { document.documentElement.dataset.ai = s.how; aikotoba(); kai(); zuReady(); result(); });
 }
 const hot = window.claude?.hot;
 hot?.snapshot?.(() => ({ S }));

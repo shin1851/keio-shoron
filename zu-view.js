@@ -62,5 +62,5 @@ function show(x) {
   requestAnimationFrame(() => wire());
 }
 
-return { show };
+return { show, fig };
 })();
