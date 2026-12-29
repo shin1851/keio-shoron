@@ -136,10 +136,10 @@ const input = (id, r) => { const x = exam(id.slice(0, 4)), q = Q(id); return { q
 async function run(more, chigau) {
   const id = ID(), k = S.k; if (J[id]) return;
   say('go', ''); $('#soudan').hidden = true; await AI.ready;
+  if (!aikotoba()) { const p = AI.pass.get(); const t = p ? '説明を読んで、確認のしるしを付けてください。' : '合言葉が必要です。先生から聞いた合言葉を入れてください。'; say('go', t, true); say('ai', t, true); $(p ? '#yonda' : '#aikotoba input').focus(); return; }
   if (rd[id]) while (rd[id]) await new Promise(r => setTimeout(r, 300)); else if (phs(id).length && !await readAll(id, 'set')) return;
   if (ID() !== id) return;
   if (AI.S.how === 'hand') return hand();
-  if (!aikotoba()) { const p = AI.pass.get(); say('go', p ? '説明を読んで、確認のしるしを付けてください。' : '先生から聞いた合言葉を入れてください。', true); $(p ? '#yonda' : '#aikotoba input').focus(); return; }
   const n = GRADE.genko(ansOf(id)).n;
   if (n < 40) { say('kotae', n ? '答案が短すぎて採点できません。書けたところまでを全部入れてください。' : '答案を入れてください。文章でも写真でも採点できます。', true); $('#kotae').focus(); return; }
   const r = J[id] = fresh(id, { ctl: new AbortController(), t0: Date.now() });
