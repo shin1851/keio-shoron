@@ -158,7 +158,7 @@ async function route() {
     $('#daimon').innerHTML = x.daimon.map((a, k) => `<a href="#${id}-${k + 1}-text"${a === d ? ' aria-current="page"' : ''}>${esc(a.no)}</a>`).join('');
     m.innerHTML = `<p class="meta">${NAME[meta.school]}　${meta.year}年度</p>${d ? `<h1>〔${esc(d.no)}〕${esc(d.title || '')}</h1><p class="meta">${esc(d.axis || '')}</p>` : '<h1>解説はまだありません</h1>'}
       ${x.note ? `<p class="meta">${esc(x.note)}</p>` : ''}
-      ${missing ? '<div class="act"><button class="main-b" id="make">この年度の解説を作る</button></div><p class="meta">5〜10分ほどかかります。このページは開いたままにしてください。</p><p class="say" id="say" role="status"></p>' : ''}`;
+      ${missing ? '<div class="act"><button class="main-b" id="make">この年度の解説を作る</button></div><p class="meta">2〜6分ほどかかります。このページは開いたままにしてください。</p><p class="say" id="say" role="status"></p>' : ''}`;
     if (missing) $('#make', m).onclick = async e => {
       if (working) return; working = id; e.target.disabled = true;
       const note = t => { const el = $('#say'); if (el && location.hash.startsWith('#' + id + '-')) el.textContent = t; };
