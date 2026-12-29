@@ -227,7 +227,7 @@ function kai(id = ID()) {
 const aka = (m, j, r) => `<li data-j="${j}"${m.good ? ' class="ok"' : ''}><button type="button" aria-label="${j + 1}番の場所を原稿用紙で見る">${j + 1}</button><p class="hd">${m.good ? 'よいところ' : m.kind ? '誤字脱字' : '直すところ'}　${esc(m.kind ? `${m.kind}　−${m.cut}点` : m.k)}</p>${m.kind ? `<p class="ji"><s>${esc(m.q)}</s><b>${esc(m.fix)}</b></p>` : `<q>${esc(String(m.q || '').replace(/^[「『]|[」』]$/g, ''))}</q><p>${ref(m.c, r)}</p>${!m.good && m.fix ? `<p class="naosu"><span>→</span>${esc(m.fix)}</p>` : ''}`}</li>`;
 const H3 = ['×', '△', '○'], hantei = (g, w) => `<span class="hantei" role="img" aria-label="${w[g]}">${H3[g]}</span>`, lv = v => Math.min(2, Math.max(0, Math.round(+v || 0))), pt = v => Math.round(v * 10) / 10;
 function result(isNew) {
-  queueMicrotask(zuAns);
+  queueMicrotask(zuAns); queueMicrotask(yomiZu);
   const id = ID(), k = S.k, j = J[id], r = j || S.res[id], A = $('#ret'), B = $('#ret2'), K = $('#kekka'), m = S.mae[id];
   $('#kami').classList.toggle('kaeshi', !!r); $('#kami').classList.toggle('new', !!(isNew || j));
   $$('#kami>.in').forEach(e => e.hidden = !!r); A.hidden = B.hidden = !r; K.hidden = !r || !!j;
@@ -344,6 +344,19 @@ function zuSoudan(f) {
   e.insertAdjacentHTML('afterend', `<div class="zu-mado">${$('#mado').outerHTML.replace(' id="mado"', '')}</div>`);
 }
 const ZJ = {}; /* 答案の図を作っている最中のもの */
+/* 「採点する」を押したら、その課題文の読解の図も下に出す（2026年度は図の代わりに、くわしい解説へのボタンだけ） */
+function yomiZu() {
+  const id = ID(), e = $('#yomi-zu'), y = S.y, x = X();
+  e.hidden = !J[id] && !S.res[id]; if (e.hidden || e.dataset.y === y) return;
+  e.dataset.y = y;
+  let naka = '';
+  if (x.zu) {
+    const { P } = ZU.hon(x), z = ZU.build(P, x.zu);
+    naka = `<div class="map"><div class="g">${ZUV.map(z).join('')}</div></div><div class="w"><h3 class="yz">鍵になる関係</h3><div class="zu-ans">${z.figs.map(f => ZUV.fig(f, P.length)).join('')}</div></div>`;
+  }
+  e.innerHTML = `<div class="w"><h2>この課題文の読解の図</h2></div>${naka}<div class="w"><a class="btn" href="#${y}-zu">${x.zu ? '段落ごとの書き込みも見る' : 'くわしい解説を見る'}</a></div>`;
+  $$('a[href^="#z"]', e).forEach(a => a.removeAttribute('href')); /* 段落への移動先は「読解の図」の画面にある */
+}
 function zuAns() {
   const id = ID(), r = S.res[id], e = $('#kotae-zu');
   e.hidden = !r || !!J[id] || !AI.S.how || (AI.S.how === 'hand' && !r.zu); if (e.hidden) return;
