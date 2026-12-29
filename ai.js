@@ -127,5 +127,25 @@ async function copy(blob, { on, signal } = {}) {
   return /^[　\s]*なし[。\s]*$/.test(s) ? '' : s;
 }
 
-return { S, ready, ask, askAll, say, gone: e => GONE.test(e?.code), pages, copy, pass };
+/* 生徒版（中継）だけの、1日の回数の制限。端末ごとに3回。採点・英語の解説と質問・図づくりを合わせて数え、写真の読み取りは数えない。
+   日付が変わると戻る。take() は1回分を使い、返った関数に失敗を渡すと、何も届かなかった失敗のときだけ戻す */
+const kaisu = (() => {
+  const MAX = 3, KEY = 'keio-shoron-kaisu', today = () => new Date().toLocaleDateString('sv'), BACK = /^(pass|upstream_error|rate_limited|usage_limit|prompt_too_large|image_rejected)$/;
+  let mem;
+  const used = () => { try { mem = JSON.parse(localStorage.getItem(KEY)) || mem; } catch (e) { /* 保存できない端末は、開いている間だけ数える */ } return mem?.d === today() ? mem.n : 0; };
+  const left = () => S.how === 'relay' ? Math.max(0, MAX - used()) : Infinity;
+  const paint = () => { const n = left(); for (const e of document.querySelectorAll('.kaisu')) { e.hidden = n === Infinity; e.textContent = n ? `今日はあと${n}回使えます（1日${MAX}回まで。写真の読み取りは数えません）。` : SAY.daily; } };
+  const set = n => { mem = { d: today(), n: Math.max(0, n) }; try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (e) { /* 同上 */ } paint(); };
+  function take() {
+    if (S.how !== 'relay') return () => {};
+    if (!left()) throw { code: 'daily' };
+    const d = today(); set(used() + 1); let done = false;
+    return e => { if (!done && e && !e.text && BACK.test(e.code) && d === today()) { done = true; set(used() - 1); } };
+  }
+  ready.then(paint); document.addEventListener('visibilitychange', paint);
+  return { left, take, paint };
+})();
+SAY.daily = `今日の分（3回）を使い切りました。明日また使えます。`;
+
+return { S, kaisu, ready, ask, askAll, say, gone: e => GONE.test(e?.code), pages, copy, pass };
 })();

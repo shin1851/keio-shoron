@@ -142,8 +142,10 @@ async function run(more, chigau) {
   if (AI.S.how === 'hand') return hand();
   const n = GRADE.genko(ansOf(id)).n;
   if (n < 40) { say('kotae', n ? '答案が短すぎて採点できません。書けたところまでを全部入れてください。' : '答案を入れてください。文章でも写真でも採点できます。', true); $('#kotae').focus(); return; }
+  const tsuzuki = more && more.ans === ansOf(id); let back = () => {};
+  if (!tsuzuki && !chigau) { try { back = AI.kaisu.take(); } catch (e) { return say('go', AI.say(e), true); } } /* 続きと、相談のあとの再開は数え直さない */
   const r = J[id] = fresh(id, { ctl: new AbortController(), t0: Date.now() });
-  if (more && more.ans === r.ans) r.raw = more.raw;
+  if (tsuzuki) r.raw = more.raw;
   result(); paper(); count(); top_();
   const tm = setInterval(() => { if (ID() === id) $$('#ret .secs').forEach(e => e.textContent = Math.round((Date.now() - r.t0) / 1000) + '秒'); }, 500);
   try {
@@ -151,7 +153,7 @@ async function run(more, chigau) {
     const raw = await AI.askAll(GRADE.prompt(k, input(id, r)) + (chigau ? CHIGAU : ''), { lack: t => GRADE.lack(k, GRADE.read(t), r.P), again: GRADE.again, on, signal: r.ctl.signal, have: r.raw });
     done(r, raw); ikasu(id);
   } catch (e) {
-    r.raw = e.text || r.raw; delete J[id]; if (e.code === 'pass') aikotoba(true);
+    back(e); r.raw = e.text || r.raw; delete J[id]; if (e.code === 'pass') aikotoba(true);
     const part = GRADE.read(r.raw).length > 2 && e.code !== 'refused' ? { ans: r.ans, raw: r.raw } : null;
     if (e.code === 'soudan') { if (ID() === id) { result(); paper(); soudan(); } return; }
     if (ID() === id) { result(); paper(); if (AI.gone(e)) { hand(); say('go', AI.say(e), true); } else say('go', e.code === 'cancelled' ? '中止しました。' : AI.say(e), e.code !== 'cancelled', part ? ['続きから採点する', () => run(part)] : null); }
@@ -334,9 +336,10 @@ function zuReady() {
     const text = $('#z-text').value.trim(), bad = ZUAI.check(text);
     if (bad) return say('z', bad, true);
     if (!aikotoba()) return say('z', '先に「採点」の画面で、合言葉と確認のしるしを入れてください。', true);
+    let back; try { back = AI.kaisu.take(); } catch (e) { return say('z', AI.say(e), true); }
     zuBusy = new AbortController(); make.textContent = '中止'; say('z', '図を作っています。1〜2分かかります。');
     try { const d = await ZUAI.passage(text, { signal: zuBusy.signal }); ZUAI.keep(d); k.hidden = false; say('z', 'できました。'); if (!$('#z-mine').hidden) zuOpen(d); }
-    catch (e) { if (e.code === 'soudan') return zuSoudan('z'); if (e.code === 'pass') aikotoba(true); say('z', e.code === 'cancelled' ? '中止しました。' : AI.say(e), e.code !== 'cancelled'); }
+    catch (e) { back(e); if (e.code === 'soudan') return zuSoudan('z'); if (e.code === 'pass') aikotoba(true); say('z', e.code === 'cancelled' ? '中止しました。' : AI.say(e), e.code !== 'cancelled'); }
     finally { zuBusy = null; make.textContent = '図を作る'; }
   };
 }
@@ -369,10 +372,11 @@ function zuAns() {
 async function zuMake(id) {
   const r = S.res[id]; if (!r || ZJ[id]) return;
   if (!aikotoba()) return say('za', '合言葉と確認のしるしを入れてから、もう一度押してください。', true);
+  let back; try { back = AI.kaisu.take(); } catch (e) { return say('za', AI.say(e), true); }
   ZJ[id] = 1; zuAns(); let bad = null;
   const x = exam(id.slice(0, 4));
   try { const zu = await ZUAI.answer(x._no = x._no || ZU.numbered(ZU.hon(x).P), toAI(Q(id)), r.ans, {}); if (S.res[id] === r) { r.zu = zu; save(); } }
-  catch (e) { bad = e; }
+  catch (e) { bad = e; back(e); }
   delete ZJ[id];
   if (ID() !== id) return;
   zuAns(); if (!bad) return;

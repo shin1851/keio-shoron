@@ -152,6 +152,8 @@ const fail = e => { if (e.code === 'soudan') return soudan(); if (e.code === 'pa
 /* 解説を作る。have があれば、足りない行だけを続きで頼む */
 async function make(have = '') {
   if (!await ready()) return;
+  let back = () => {};
+  if (!have) { try { back = AI.kaisu.take(); } catch (e) { return say(AI.say(e), true); } } /* 「続きを作る」は数えない */
   busy = new AbortController(); form(); wait('解説を作っています。長い文章では数分かかります。このまま開いておいてください。');
   const d = bubble('kai'), sum = t => have ? have + '\n' + t : t, t0 = Date.now(); let got = '';
   const tick = setInterval(() => { const it = items(sum(got)); say(`解説を作っています… ${Math.round((Date.now() - t0) / 1000)}秒（段落 ${of(it, 'para').length}・設問 ${of(it, 'q').length}）`); }, 1000);
@@ -161,6 +163,7 @@ async function make(have = '') {
     if (!of(items(sum(got)), 'para').length && !of(items(sum(got)), 'q').length) throw { code: 'empty_completion' };
     C.raw = sum(got); say('');
   } catch (e) {
+    back(e.text || got ? null : e);
     const part = sum(e.text || got);
     if (e.code !== 'soudan' && e.code !== 'refused' && (of(items(part), 'para').length || of(items(part), 'q').length)) C.raw = part;
     fail(e);
@@ -177,12 +180,13 @@ function turns(text) {
 }
 async function send(text) {
   if (!await ready()) return;
+  let back; try { back = AI.kaisu.take(); } catch (e) { return say(AI.say(e), true); }
   busy = new AbortController(); form(); wait('考えています…'); $('#eg-toi').value = '';
   const me = bubble('me', text), d = bubble('ai', '…');
   try {
     const t = await ask(turns(text), { signal: busy.signal, on: s => { if (!/^\s*【/.test(s)) d.innerHTML = md(s); } });
     d.innerHTML = md(t); C.log.push({ role: 'user', content: text }, { role: 'assistant', content: t }); say(''); keep();
-  } catch (e) { me.remove(); d.remove(); $('#eg-toi').value = text; fail(e); }
+  } catch (e) { back(e); me.remove(); d.remove(); $('#eg-toi').value = text; fail(e); }
   busy = null; form();
 }
 
