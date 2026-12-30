@@ -10,6 +10,7 @@ import '../kako-list.js';
 const { exams: EXAMS } = globalThis.KAKO;
 const ADMIN_HASH = '8fb707804d643a62990e652d1a93bfbdab48f473608d20138033550e23ada691'; /* 問題を入れる鍵（長い乱数）のハッシュ。鍵そのものは慎の手元の .env */
 const SITE = 'https://shin1851.github.io', MODEL = 'claude-sonnet-5-6';
+const TIME = 270000; /* 1回の作成に使う時間（ミリ秒） */
 const ROMAN = ['', 'Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ', 'Ⅴ', 'Ⅵ', 'Ⅶ'];
 const cors = { 'access-control-allow-origin': SITE, 'access-control-allow-headers': 'content-type', 'access-control-allow-methods': 'POST', 'access-control-max-age': '86400', vary: 'origin' };
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...cors, 'content-type': 'application/json', 'cache-control': 'no-store' } });
@@ -111,8 +112,8 @@ async function material(x, no) {
 }
 
 /* API を呼び、届いた文章を onText に渡す。返り値は終わり方（stop_reason） */
-async function claude(env, body, onText) {
-  const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST',
+async function claude(env, body, onText, signal) {
+  const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', signal,
     headers: { 'content-type': 'application/json', 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2026-10-21', 'anthropic-beta': 'server-side-fallback-2026-07-01' },
     body: JSON.stringify({ model: MODEL, system: SYSTEM, stream: true, fallbacks: 'default', ...body }) }).catch(() => null);
   if (!r?.ok) { const t = r ? await r.text() : ''; console.log('api', r?.status, t.slice(0, 200)); throw new Error(/credit balance|usage limits|enforced_spend_limit/i.test(t) ? 'usage_limit' : r?.status === 429 ? 'rate_limited' : 'upstream_error'); }
@@ -152,7 +153,7 @@ async function make(env, x, no, part, send) {
   const lock = out + '.lock';
   if (Date.now() - (Number(await text(lock)) || 0) < 310000) throw new Error('busy'); /* ほかの人の画面で作っている */
   await save(lock, String(Date.now()));
-  let beat;
+  let beat; const limit = AbortSignal.timeout(TIME); /* 300秒で打ち切られる前に、こちらで切り上げる */
   try {
     if (have) send(have + '\n');
     beat = setInterval(() => send('\n'), 5000);
@@ -160,11 +161,14 @@ async function make(env, x, no, part, send) {
     const messages = [{ role: 'user', content: [...await material(x, no), { type: 'text', text: task(x, no, part, qs) }] }];
     if (old.length) messages.push({ role: 'assistant', content: short(old) }, { role: 'user', content: TSUZUKI });
     let got = '';
-    const stop = await claude(env, { max_tokens: 32000, output_config: { effort: 'medium' }, messages }, /* effort をそろえると、冊子の読み込みがキャッシュで安くなる */
-      t => { clearInterval(beat); got += t; send(t); });
-    if (stop !== 'end_turn') throw new Error(stop === 'refusal' ? 'refused' : stop === 'max_tokens' ? 'too_long' : 'upstream_error');
+    let stop;
+    try {
+      stop = await claude(env, { max_tokens: 32000, output_config: { effort: 'medium' }, messages }, /* effort をそろえると、冊子の読み込みがキャッシュで安くなる */
+        t => { clearInterval(beat); got += t; send(t); }, limit);
+    } catch (e) { if (!limit.aborted) throw e; stop = 'time'; } /* 時間切れ。届いた行までを残し、続きは次の呼び出しで作る */
+    if (stop !== 'end_turn' && stop !== 'time') throw new Error(stop === 'refusal' ? 'refused' : stop === 'max_tokens' ? 'too_long' : 'upstream_error');
     const all = merge([...old, ...lines(got)]);
-    if (all.length <= old.length || !all.some(o => o.type === (part === 'q' ? 'q' : 'head'))) throw new Error('upstream_error');
+    if (all.length <= old.length || !all.some(o => o.type === (part === 'q' ? 'q' : 'head'))) throw new Error(stop === 'time' ? 'too_long' : 'upstream_error');
     await save(out, all.map(o => JSON.stringify(o)).join('\n'));
   } finally { clearInterval(beat); await del(lock).catch(() => {}); }
 }
@@ -178,7 +182,7 @@ ${light || '（まだありません）'}
   const stop = await claude(env, { max_tokens: 8000, output_config: { effort: 'medium' }, messages: [{ role: 'user', content: first }, { role: 'assistant', content: 'わかりました。質問をどうぞ。' }, ...turns] }, send);
   if (stop === 'refusal') throw new Error('refused');
 }
-const okTurns = L => Array.isArray(L) && L.length % 2 === 1 && L.length <= 19 && L.every((m, i) => m?.role === ['user', 'assistant'][i % 2] && typeof m.content === 'string' && m.content.trim()) && L.reduce((s, m) => s + m.content.length, 0) <= 30000;
+const okTurns = L => Array.isArray(L) && L.length % 2 === 1 && L.length <= 19 && L.every((m, i) => m?.role === ['user', 'assistant'][i % 2] && typeof m.content === 'string' && m.content.trim()); /* 字数の上限は付けない（古いやりとりは画面の側で落とす） */
 
 export default {
   async fetch(req) {

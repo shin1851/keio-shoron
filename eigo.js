@@ -85,12 +85,13 @@ const chigau = p => { const t = flat(plain(p.en)), s = flat(C.q); return !p.en |
 const KAKO = window.KAKO, ROMAN = ['', 'Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ', 'Ⅴ', 'Ⅵ', 'Ⅶ'];
 const exam = id => KAKO?.exams.find(x => x.id === id);
 const namae = x => `${x.u} ${x.f} ${x.y}年度 英語`;
-/* 短い文で大学名・学部・年度を挙げていれば、過去問の頼みとして読む（貼った問題の長い英文は違う） */
+/* 日本語で大学名・学部・年度を挙げていれば、過去問の頼みとして読む。字数では切らない（英字が多ければ、貼った問題） */
 function tanomi(text) {
   const t = String(text).normalize('NFKC').replace(/\s+/g, '');
-  if (!KAKO || !t || t.length > 80) return null;
+  if (!KAKO || !t || (t.match(/[a-z]/gi)?.length || 0) > t.length * .3) return null;
   const u = Object.keys(KAKO.univ).find(k => KAKO.univ[k].some(a => t.includes(a)));
-  const r = t.match(/令和(\d+|元)/), y = +(t.match(/20\d\d/)?.[0] || (r ? 2018 + (+r[1] || 1) : 0) || (t.match(/(?<!\d)(\d\d)年/) ? 2000 + +t.match(/(?<!\d)(\d\d)年/)[1] : 0));
+  const r = t.match(/令和(\d+|元)/), y = +(t.match(/20\d\d/)?.[0] || (r ? 2018 + (+r[1] || 1) : 0) || (t.match(/(?<!\d)(\d\d)年(?![分間])/) ? 2000 + +t.match(/(?<!\d)(\d\d)年(?![分間])/)[1] : 0));
+  if (t.length > 80 && !(y && /解説|過去問/.test(t))) return null; /* 長い文は、年度と「解説」か「過去問」があるときだけ（和文英訳の問題などと分ける） */
   if (!u && !(y && /大学|学部|年度|過去問|解説/.test(t))) return null;
   const fs = Object.keys(KAKO.fac).filter(k => new RegExp(KAKO.fac[k]).test(t));
   if (!u) return { y, daigaku: fs.length > 0, hit: [] };
