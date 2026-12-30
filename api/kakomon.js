@@ -11,7 +11,7 @@ const { exams: EXAMS } = globalThis.KAKO;
 const ADMIN_HASH = '8fb707804d643a62990e652d1a93bfbdab48f473608d20138033550e23ada691'; /* 問題を入れる鍵（長い乱数）のハッシュ。鍵そのものは慎の手元の .env */
 const SITE = 'https://shin1851.github.io', MODEL = 'claude-sonnet-5-6';
 const TIME = 270000; /* 1回の作成に使う時間（ミリ秒） */
-const ROMAN = ['', 'Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ', 'Ⅴ', 'Ⅵ', 'Ⅶ'];
+const ROMAN = ['', 'Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ', 'Ⅴ', 'Ⅵ', 'Ⅶ', 'Ⅷ', 'Ⅸ', 'Ⅹ'];
 const cors = { 'access-control-allow-origin': SITE, 'access-control-allow-headers': 'content-type', 'access-control-allow-methods': 'POST', 'access-control-max-age': '86400', vary: 'origin' };
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...cors, 'content-type': 'application/json', 'cache-control': 'no-store' } });
 const same = async (a, b) => { const h = async s => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))), [x, y] = await Promise.all([h(a), h(b)]); return x.reduce((d, v, i) => d | v ^ y[i], 0) === 0; };

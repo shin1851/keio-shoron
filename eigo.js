@@ -82,7 +82,7 @@ const plain = en => String(en || '').replace(/\{[^|{}]+\||\}|<[^<>]+>/g, '');
 const chigau = p => { const t = flat(plain(p.en)), s = flat(C.q); return !p.en || [0, .5].some(k => { const x = t.slice(Math.floor(t.length * k), Math.floor(t.length * k) + 24); return x.length > 12 && !s.includes(x); }); };
 
 /* ── 先に入れてある過去問 ── */
-const KAKO = window.KAKO, ROMAN = ['', 'Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ', 'Ⅴ', 'Ⅵ', 'Ⅶ'];
+const KAKO = window.KAKO, ROMAN = ['', 'Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ', 'Ⅴ', 'Ⅵ', 'Ⅶ', 'Ⅷ', 'Ⅸ', 'Ⅹ'];
 const exam = id => KAKO?.exams.find(x => x.id === id);
 const namae = x => `${x.u} ${x.f} ${x.y}年度 英語`;
 /* 日本語で大学名・学部・年度を挙げていれば、過去問の頼みとして読む。字数では切らない（英字が多ければ、貼った問題） */
@@ -97,7 +97,7 @@ function tanomi(text) {
   const fs = Object.keys(KAKO.fac).filter(k => new RegExp(KAKO.fac[k]).test(t));
   if (!u) return { y, daigaku: fs.length > 0 && !t.includes('大学'), hit: [] }; /* 一覧にない大学名があれば「まだ入っていません」 */
   /* 一覧にない学部を挙げているときは、同じ年度の別の学部を出さない */
-  const hoka = !fs.length && /[^文]学部|政経|政治経済|国際教養|国教|社学|社会科学|人科|人間科学|教育|理工|スポ科|環境情報|環情|経済|看護|薬学|医学|(?:早稲田|早大|大学|慶應|慶応|慶大|sfc)の?[法商医薬経]/i.test(t);
+  const hoka = !fs.length && /[^文]学部|政経|政治経済|国際教養|国教|社学|社会科学|人科|人間科学|教育|理工|スポ科|環境情報|環情|経済(?![的成界史政状活力合])|看護|薬学|医学|(?:早稲田|早大|大学|慶應|慶応|慶大|sfc)の?(?:[法医薬]|商(?![品業人売法取標社店事談会])|経(?!済[的成界史政状活力合]))/i.test(t);
   const hit = hoka ? [] : KAKO.exams.filter(x => x.u === u && (!fs.length || x.f === fs[0]) && (!y || x.y === y));
   return { u, y, futatsu: fs.length > 1, gakubu: !fs.length && hit.length > 0, hit }; /* 学部を書いていなければ、1つに決まっても聞き返す */
 }
@@ -327,7 +327,7 @@ $('#eg-new').onsubmit = e => {
   if (r) {
     if (r.daigaku) return say('大学名も入れてください。', true);
     if (r.futatsu) return say('学部は1つずつ指定してください。', true);
-    if (r.gakubu) return say(`学部も入れてください。${r.u}で入っているのは${[...new Set(KAKO.exams.filter(x => x.u === r.u).map(x => x.f))].join('と')}です。ほかの学部は、問題の文章を貼るか、写真を選んでください。`, true);
+    if (r.gakubu) return say(`学部も入れてください。${r.u}で入っているのは${[...new Set(KAKO.exams.filter(x => x.u === r.u).map(x => x.f))].join('・')}です。ほかの学部は、問題の文章を貼るか、写真を選んでください。`, true);
     if (r.hit.length === 1) return kakomon(r.hit[0]);
     if (r.hit.length > 1) return say(`年度も入れてください。入っている年度は、${[...new Set(r.hit.map(x => x.y))].join('、')}です。`, true);
     return say('その過去問はまだ入っていません。問題の文章を貼るか、写真を選んでください。', true);
@@ -346,8 +346,8 @@ paint();
 /* 入っている過去問の一覧（生徒版だけ）。年度を押すと、頼みの文が入力欄に入る */
 if (KAKO) AI.ready.then(() => {
   const box = $('#eg-kako'); if (!box || AI.S.how !== 'relay') return;
-  box.innerHTML = '<p class="lb">入っている過去問</p><p class="small">年度を押して「解説する」を押すと出ます。ほかの過去問は、下の欄に問題を貼るか、写真で入れてください。</p>'
-    + [...new Set(KAKO.exams.map(x => `${x.u} ${x.f}`))].map(g => `<div class="eg-kg"><b>${esc(g)}</b>${KAKO.exams.filter(x => `${x.u} ${x.f}` === g).map(x => `<button type="button" class="btn" data-id="${esc(x.id)}">${x.y}</button>`).join('')}</div>`).join('');
+  box.innerHTML = '<p class="lb">入っている過去問</p><p class="small">学部を開いて年度を押し、「解説する」を押すと出ます。ほかの過去問は、下の欄に問題を貼るか、写真で入れてください。</p>'
+    + [...new Set(KAKO.exams.map(x => `${x.u} ${x.f}`))].map(g => { const L = KAKO.exams.filter(x => `${x.u} ${x.f}` === g); return `<details class="eg-kg"><summary>${esc(g)}<small>${L.length}年分</small></summary><div>${L.map(x => `<button type="button" class="btn" data-id="${esc(x.id)}">${x.y}</button>`).join('')}</div></details>`; }).join('');
   box.hidden = false;
   box.onclick = e => { const x = exam(e.target.closest('[data-id]')?.dataset.id); if (!x || busy) return; const q = $('#eg-q'); q.value = C.q = `${x.u}${x.f}${x.y}年度の解説を作って`; keep(); say('「解説する」を押すと出ます。'); $('#eg-go').scrollIntoView({ block: 'nearest' }); $('#eg-go').focus(); };
 });
