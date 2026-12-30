@@ -87,17 +87,19 @@ const exam = id => KAKO?.exams.find(x => x.id === id);
 const namae = x => `${x.u} ${x.f} ${x.y}年度 英語`;
 /* 日本語で大学名・学部・年度を挙げていれば、過去問の頼みとして読む。字数では切らない（英字が多ければ、貼った問題） */
 function tanomi(text) {
-  const t = String(text).normalize('NFKC').replace(/\s+/g, '');
-  if (!KAKO || !t || (t.match(/[a-z]/gi)?.length || 0) > t.length * .3) return null;
-  const u = Object.keys(KAKO.univ).find(k => KAKO.univ[k].some(a => t.includes(a)));
-  const r = t.match(/令和(\d+|元)/), y = +(t.match(/20\d\d/)?.[0] || (r ? 2018 + (+r[1] || 1) : 0) || (t.match(/(?<!\d)(\d\d)年(?![分間])/) ? 2000 + +t.match(/(?<!\d)(\d\d)年(?![分間])/)[1] : 0));
+  const t = String(text).normalize('NFKC').replace(/\s+/g, ''), tl = t.toLowerCase();
+  if (!KAKO || !t || (t.replace(/sfc/gi, '').match(/[a-z]/gi)?.length || 0) > t.length * .3) return null;
+  const u = Object.keys(KAKO.univ).find(k => KAKO.univ[k].some(a => tl.includes(a)));
+  const g = t.match(/(令和|平成)(\d+|元)/), ni = t.match(/(?<!\d)(\d\d)年(?![分間])/);
+  const y = +(t.match(/20\d\d/)?.[0] || (g ? (g[1] === '令和' ? 2018 : 1988) + (+g[2] || 1) : 0) || (ni ? 2000 + +ni[1] : 0));
   if (t.length > 80 && !(y && /解説|過去問/.test(t))) return null; /* 長い文は、年度と「解説」か「過去問」があるときだけ（和文英訳の問題などと分ける） */
   if (!u && !(y && /大学|学部|年度|過去問|解説/.test(t))) return null;
   const fs = Object.keys(KAKO.fac).filter(k => new RegExp(KAKO.fac[k]).test(t));
-  if (!u) return { y, daigaku: fs.length > 0, hit: [] };
+  if (!u) return { y, daigaku: fs.length > 0 && !t.includes('大学'), hit: [] }; /* 一覧にない大学名があれば「まだ入っていません」 */
   /* 一覧にない学部を挙げているときは、同じ年度の別の学部を出さない */
-  const hoka = !fs.length && /[^文]学部|政経|政治経済|国際教養|国教|社学|社会科学|人科|人間科学|教育|理工|スポ科|(?:早稲田|早大|大学)の?[法商]/.test(t);
-  return { y, futatsu: fs.length > 1, hit: hoka ? [] : KAKO.exams.filter(x => x.u === u && (!fs.length || x.f === fs[0]) && (!y || x.y === y)) };
+  const hoka = !fs.length && /[^文]学部|政経|政治経済|国際教養|国教|社学|社会科学|人科|人間科学|教育|理工|スポ科|環境情報|環情|経済|看護|薬学|医学|(?:早稲田|早大|大学|慶應|慶応|慶大|sfc)の?[法商医薬経]/i.test(t);
+  const hit = hoka ? [] : KAKO.exams.filter(x => x.u === u && (!fs.length || x.f === fs[0]) && (!y || x.y === y));
+  return { u, y, futatsu: fs.length > 1, gakubu: !fs.length && hit.length > 0, hit }; /* 学部を書いていなければ、1つに決まっても聞き返す */
 }
 
 /* ── 解説を画面に出す ── */
@@ -160,13 +162,18 @@ function egaku(box, raw, midashi) {
     if (m.miss >= 0) c.querySelectorAll('.eg-ch button')[m.miss]?.classList.add('miss');
   }
 }
+/* 解答が手元にない大問があれば、そう書く */
+function nashi(x) {
+  const nai = Array.from({ length: x.n }, (_, i) => i + 1).filter(n => !(x.a === true || (Array.isArray(x.a) && x.a.includes(n))));
+  return !nai.length ? '' : `${nai.length === x.n ? 'この年度' : `大問${nai.map(n => ROMAN[n]).join('・')}`}は解答が手元にないため、AI が自分で解いています。`;
+}
 /* 過去問の解説は大問ごとの箱に出す。中身が増えた箱だけを描き直す */
 function kakoPaint() {
   const x = exam(C.kako.id), log = $('#eg-log');
   if (!x) { C = { q: '', a: '', raw: '', log: [] }; keep(); return paint(); }
   if (log.dataset.kako !== x.id) {
     log.innerHTML = ''; log.dataset.kako = x.id; bubble('me', namae(x) + 'の解説');
-    log.insertAdjacentHTML('beforeend', `<p class="eg-meta">AI が問題冊子を読んで作った解説で、大学の公式解答ではありません。写した英文が元と違う所があるかもしれません。${x.a ? '' : 'この年度は解答が手元にないため、AI が自分で解いています。'}</p>`);
+    log.insertAdjacentHTML('beforeend', `<p class="eg-meta">AI が問題冊子を読んで作った解説で、大学の公式解答ではありません。写した英文が元と違う所があるかもしれません。${nashi(x)}</p>`);
     for (let n = 1; n <= x.n; n++) log.insertAdjacentHTML('beforeend', `<div class="eg-kai" data-no="${n}"></div>`);
     C.log.forEach(m => bubble(m.role === 'user' ? 'me' : 'ai', m.content));
   }
@@ -320,8 +327,9 @@ $('#eg-new').onsubmit = e => {
   if (r) {
     if (r.daigaku) return say('大学名も入れてください。', true);
     if (r.futatsu) return say('学部は1つずつ指定してください。', true);
+    if (r.gakubu) return say(`学部も入れてください。${r.u}で入っているのは${[...new Set(KAKO.exams.filter(x => x.u === r.u).map(x => x.f))].join('と')}です。ほかの学部は、問題の文章を貼るか、写真を選んでください。`, true);
     if (r.hit.length === 1) return kakomon(r.hit[0]);
-    if (r.hit.length > 1) return say(r.y ? '学部も入れてください。' : `年度も入れてください。入っている年度は、${[...new Set(r.hit.map(x => x.y))].join('、')}です。`, true);
+    if (r.hit.length > 1) return say(`年度も入れてください。入っている年度は、${[...new Set(r.hit.map(x => x.y))].join('、')}です。`, true);
     return say('その過去問はまだ入っていません。問題の文章を貼るか、写真を選んでください。', true);
   }
   const n = C.q.trim().length;

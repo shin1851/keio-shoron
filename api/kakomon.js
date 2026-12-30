@@ -22,6 +22,8 @@ const save = (path, body, type = 'text/plain; charset=utf-8') => put(path, body,
 const partPath = (x, k) => `kako/${x.id}/x/${k}.txt`;
 const keys = x => Array.from({ length: x.n }, (_, i) => [`${i + 1}-q`, `${i + 1}-text`]).flat();
 const saved = async x => Object.fromEntries((await Promise.all(keys(x).map(async k => [k, await text(partPath(x, k))]))).filter(([, v]) => v));
+const kazoe = x => Array.from({ length: x.n }, (_, i) => i + 1);
+const aru = (x, n) => x.a === true || (Array.isArray(x.a) && x.a.includes(n)); /* その大問の解答があるか。年度によっては一部だけ */
 /* 返事から JSON の行を読む。grade.js の read と同じ */
 function lines(t) {
   const text = String(t || ''), out = []; let d = 0, from = 0, str = false;
@@ -76,7 +78,7 @@ const RULES = `あなたは大学入試の英語を長く教えてきた先生�
 
 /* 大問1つ分の「設問」か「本文」の頼み方 */
 function task(x, no, part, qs) {
-  const r = ROMAN[no], about = `添付は${x.u} ${x.f} ${x.y}年度の英語の問題冊子${x.a ? `と、大問${r}の解答の画像です` : 'です。解答はありません'}。冊子の大問${r}だけを扱います。`;
+  const r = ROMAN[no], kagi = aru(x, no), about = `添付は${x.u} ${x.f} ${x.y}年度の英語の問題冊子${kagi ? `と、大問${r}の解答の画像です` : `です。大問${r}の解答はありません`}。冊子の大問${r}だけを扱います（冊子に「英語${r}」と書いてあれば、それが大問${r}です）。`;
   if (part === 'q') return `${RULES}
 
 # 今回の分担（設問）
@@ -86,7 +88,7 @@ ${about}
 - id は冊子の設問番号（1、15 など。「問」や括弧は付けない）。番号のない設問（要約など）は「${no}-1」とします。
 - at は根拠の段落を「¶3」のように書きます。段落は、この大問の本文を上から数えます（(A)(B) に分かれていても通して数えます）。
 - 選択肢が5つ以上ある設問（共通の語群から選ぶ形など）は、ch に正解と、まぎらわしいもの2〜3個だけを書きます。
-${x.a ? '- 解答の画像の答えを正解とします。解答例の英文はそのまま写さず、同じ内容を自分の言葉で書き直します。' : '- 解答がないので自分で解き、ex の終わりに「（解答なしで解いた答え）」と書きます。'}`;
+${kagi ? '- 解答の画像の答えを正解とします。解答例の英文はそのまま写さず、同じ内容を自分の言葉で書き直します。' : '- 解答がないので自分で解き、ex の終わりに「（解答なしで解いた答え）」と書きます。'}`;
   const ids = lines(qs).filter(l => l.type === 'q').map(q => `${q.id}（${q.at || ''}、答え ${q.ok || q.ans || ''}）`).join('、');
   return `${RULES}
 
@@ -96,7 +98,7 @@ ${about}
 - 一度の返事に書く para の行は5つまでです。段落がまだ残るときは {"type":"end"} を書かずに止めます（続きは次に頼みます）。map、kobun、word は、段落を全部書き終えた返事で書きます。
 - head の title は「大問${r}　内容が分かる題」の形にします。min はこの大問を解く目安の分です。
 - 本文の段落はすべて書きます。(A)(B) のように分かれていれば順に全部書き、段落の番号は大問の中で通して振ります。
-- en では、空所は冊子のとおり ( 番号 ) と写して {q番号*|( 番号 )} のように印を付け、根拠には {q番号.1|…} を付けます。設問と根拠は次のとおりです: ${ids || '冊子を見て判断します'}
+- en では、空所は冊子のとおり ( 番号 ) と写して {q番号*|( 番号 )} のように印を付け、根拠には {q番号.1|…} を付けます。空所のすぐ後に選択肢が並んでいる形では、選択肢は写さず ( 番号 ) だけにします。設問と根拠は次のとおりです: ${ids || '冊子を見て判断します'}
 - 本文のない大問なら、para と kobun は書きません。`;
 }
 
@@ -106,9 +108,10 @@ async function material(x, no) {
   const chunks = await Promise.all(Array.from({ length: x.p }, (_, i) => read(`kako/${x.id}/q.pdf.${i}`)));
   if (chunks.some(c => !c)) throw new Error('not_found');
   const pdf = Buffer.concat(chunks);
-  const keyImages = x.a ? await Promise.all((no ? [no] : Array.from({ length: x.n }, (_, i) => i + 1)).map(n => read(`kako/${x.id}/a${n}`))) : [];
+  const keyImages = await Promise.all((no ? [no] : kazoe(x)).filter(n => aru(x, n)).map(n => read(`kako/${x.id}/a${n}`)));
+  if (keyImages.some(c => !c)) throw new Error('not_found'); /* あるはずの解答がないまま作らない */
   return [{ type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: pdf.toString('base64') }, cache_control: { type: 'ephemeral' } },
-    ...keyImages.filter(Boolean).map(image)];
+    ...keyImages.map(image)];
 }
 
 /* API を呼び、届いた文章を onText に渡す。返り値は終わり方（stop_reason） */
@@ -176,7 +179,8 @@ async function make(env, x, no, part, send) {
 /* 解説を出したあとの質問 */
 async function answer(env, x, turns, send) {
   const light = Object.values(await saved(x)).flatMap(lines).filter(o => o.type !== 'end').map(({ en, ...o }) => JSON.stringify(o)).join('\n');
-  const first = [...await material(x), { type: 'text', cache_control: { type: 'ephemeral' }, text: `添付は${x.u} ${x.f} ${x.y}年度の英語の問題冊子${x.a ? 'と解答の画像' : ''}です。生徒の画面には、次の解説を出しています。
+  const dai = kazoe(x).filter(n => aru(x, n));
+  const first = [...await material(x), { type: 'text', cache_control: { type: 'ephemeral' }, text: `添付は${x.u} ${x.f} ${x.y}年度の英語の問題冊子${dai.length === x.n ? 'と解答の画像' : dai.length ? `と、大問${dai.map(n => ROMAN[n]).join('・')}の解答の画像` : ''}です。生徒の画面には、次の解説を出しています。
 ${light || '（まだありません）'}
 これから生徒がこの問題について質問します。ふつうの日本語で短くはっきり答え、本文のどこを根拠にするかを示してください。画面では表や見出しが崩れるので、Markdown の表、#、>、\`\`\` は使いません。大事な語は **太字** にしてよいです。` }];
   const stop = await claude(env, { max_tokens: 8000, output_config: { effort: 'medium' }, messages: [{ role: 'user', content: first }, { role: 'assistant', content: 'わかりました。質問をどうぞ。' }, ...turns] }, send);
@@ -207,7 +211,7 @@ export default {
     if (b.action === 'get') return json({ parts: await saved(x) });
     if (admin && b.action === 'check') { /* 入れた問題がそろっているか（AI は使わない） */
       const size = async path => (await read(path))?.length || 0;
-      return json({ pdf: (await Promise.all(Array.from({ length: x.p }, (_, i) => size(`kako/${x.id}/q.pdf.${i}`)))), images: x.a ? await Promise.all(Array.from({ length: x.n }, (_, i) => size(`kako/${x.id}/a${i + 1}`))) : [] });
+      return json({ pdf: (await Promise.all(Array.from({ length: x.p }, (_, i) => size(`kako/${x.id}/q.pdf.${i}`)))), images: x.a ? await Promise.all(kazoe(x).map(n => aru(x, n) ? size(`kako/${x.id}/a${n}`) : 0)) : [] });
     }
     if (admin && b.action === 'clear') { await Promise.all(keys(x).map(k => del(partPath(x, k)).catch(() => {}))); return json({ ok: true }); }
     if (!env.ANTHROPIC_API_KEY) return json({ code: 'upstream_error' }, 500);
