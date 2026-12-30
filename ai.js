@@ -66,6 +66,21 @@ async function viaRelay(input, images, on, signal, mode) {
     r = await fetch(relay, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pass: pass.get(), mode, input, images: await Promise.all(images.map(b64)) }), signal });
   } catch (e) { throw e.code ? e : { code: signal?.aborted ? 'cancelled' : 'upstream_error' }; }
   if (!r.ok) throw { code: (await r.json().catch(() => ({}))).code || 'upstream_error' };
+  return nagare(r, on, signal);
+}
+
+/* 過去問の解説（中継の隣の api/kakomon）。一覧や保存済みは JSON、作る・質問は少しずつ届く文章で返る */
+async function kako(body, { on, signal } = {}) {
+  await ready;
+  if (S.how !== 'relay') throw { code: 'hand' };
+  let r;
+  try { r = await fetch(relay.replace(/relay$/, 'kakomon'), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pass: pass.get(), ...body }), signal }); }
+  catch (e) { throw { code: signal?.aborted ? 'cancelled' : 'upstream_error' }; }
+  if (!r.ok) throw { code: (await r.json().catch(() => ({}))).code || 'upstream_error' };
+  return /json/.test(r.headers.get('content-type')) ? r.json() : nagare(r, on, signal);
+}
+
+async function nagare(r, on, signal) {
   const rd = r.body.getReader(), dec = new TextDecoder(); let t = '';
   try { for (;;) { const { done, value } = await rd.read(); if (done) break; t += dec.decode(value, { stream: true }); const k = t.indexOf('\x1e'); if (on && t.trim()) on(k < 0 ? t : t.slice(0, k)); } }
   catch (e) { throw { code: signal?.aborted ? 'cancelled' : 'upstream_error', text: t }; }
@@ -130,7 +145,7 @@ async function copy(blob, { on, signal } = {}) {
 /* 生徒版（中継）だけの、1日の回数の制限。端末ごとに3回。採点・英語の解説と質問・図づくりを合わせて数え、写真の読み取りは数えない。
    日付が変わると戻る。take() は1回分を使い、返った関数に失敗を渡すと、何も届かなかった失敗のときだけ戻す */
 const kaisu = (() => {
-  const MAX = 3, KEY = 'keio-shoron-kaisu', today = () => new Date().toLocaleDateString('sv'), BACK = /^(pass|upstream_error|rate_limited|usage_limit|prompt_too_large|image_rejected)$/;
+  const MAX = 3, KEY = 'keio-shoron-kaisu', today = () => new Date().toLocaleDateString('sv'), BACK = /^(pass|upstream_error|rate_limited|usage_limit|prompt_too_large|image_rejected|busy|too_long|not_found|empty_completion)$/;
   let mem;
   const used = () => { try { mem = JSON.parse(localStorage.getItem(KEY)) || mem; } catch (e) { /* 保存できない端末は、開いている間だけ数える */ } return mem?.d === today() ? mem.n : 0; };
   const left = () => S.how === 'relay' ? Math.max(0, MAX - used()) : Infinity;
@@ -147,5 +162,9 @@ const kaisu = (() => {
 })();
 SAY.daily = `今日の分（3回）を使い切りました。明日また使えます。`;
 
-return { S, kaisu, ready, ask, askAll, say, gone: e => GONE.test(e?.code), pages, copy, pass };
+SAY.busy = 'ほかの人の画面で作っている所です。少し待ってから、「続きを作る」を押してください。';
+SAY.too_long = '解説が長くなりすぎて作れませんでした。先生に伝えてください。';
+SAY.not_found = 'その過去問はまだ入っていません。問題の文章を貼るか、写真を選んでください。';
+
+return { S, kaisu, ready, ask, kako, askAll, say, gone: e => GONE.test(e?.code), pages, copy, pass };
 })();

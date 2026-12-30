@@ -52,4 +52,7 @@
 .eg-words{columns:2 280px;padding-left:1.2em}
 @media(max-width:700px){.eg-en{font-size:17.5px}.eg-ai,.eg-me{max-width:100%}}
 @media(prefers-reduced-motion:reduce){.eg-card.hit{animation:none}}
+#eg-kako .eg-kg{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}
+#eg-kako .eg-kg>b{flex-basis:100%;font-size:14px}
+#eg-kako .eg-kg button{min-height:40px;padding:4px 12px;font-size:15px}
 #eg-kagi{--waku:var(--ink)} /* 合言葉の欄の枠。採点の画面の外でも見えるようにする */

@@ -209,8 +209,9 @@ footer{margin-top:64px;border-top:1px solid var(--rule);padding-block:20px 40px;
   <div id="eg-kagi"></div>
   <div id="eg-log" aria-live="polite"></div>
   <form id="eg-new">
-    <label class="lb" for="eg-q">英語の問題（本文と設問をそのまま）</label>
-    <textarea id="eg-q" rows="9" autocomplete="off" lang="en" placeholder="問題を貼るか、下のボタンで写真を選びます（60000字まで。長いと時間がかかります）"></textarea>
+    <div id="eg-kako" hidden></div>
+    <label class="lb" for="eg-q">英語の問題（本文と設問をそのまま）か、過去問の名前</label>
+    <textarea id="eg-q" rows="9" autocomplete="off" lang="en" placeholder="問題を貼るか、下のボタンで写真を選びます（60000字まで。長いと時間がかかります）。入っている過去問は「早稲田大学文学部2025年の解説を作って」と書くだけで出ます。"></textarea>
     <details><summary>解答があれば入れる（なくてもかまいません）</summary><label for="eg-a">解答</label><textarea id="eg-a" rows="3" autocomplete="off"></textarea></details>
     <div class="acts"><label class="btn"><input type="file" id="eg-file" accept="image/*,.heic,.heif,.pdf" multiple>問題の写真を選ぶ</label><button class="btn key" id="eg-go" type="submit">解説する</button></div>
   </form>
@@ -284,7 +285,7 @@ footer{margin-top:64px;border-top:1px solid var(--rule);padding-block:20px 40px;
 <script src="zu-tsukuru.js"></script>
 <script src="zu-ai.js"></script>
 <script src="meigen.js"></script>
-<script src="eigo.js"></script>
+<script src="kako-list.js"></script><script src="eigo.js"></script>
 <script src="saiten.js"></script>
 </body>
 </html>

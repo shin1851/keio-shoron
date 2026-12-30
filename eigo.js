@@ -1,5 +1,6 @@
 /* 英語の初見問題の解説チャット。問題（文章・写真・PDF）を入れると、抽象と具体の線・指示語・対比・設問の根拠を本文に書き込み、
    設問は一段ずつのヒントで解けるようにする。そのあとは同じ問題について、何度でも質問できる。
+   先に入れてある過去問（kako-list.js）は、大学と年度を言うだけで出る。問題は非公開の置き場にあり、解説は api/kakomon.js が作って残す。
    AI の返事は1行に1つの JSON。合言葉と相談の窓口は saiten.js のもの（window.KAGI）を使う */
 {
 const $ = (s, el = document) => el.querySelector(s);
@@ -80,6 +81,24 @@ const flat = t => String(t || '').replace(/\[\/?下線[^\]]*\]/g, '').replace(/[
 const plain = en => String(en || '').replace(/\{[^|{}]+\||\}|<[^<>]+>/g, '');
 const chigau = p => { const t = flat(plain(p.en)), s = flat(C.q); return !p.en || [0, .5].some(k => { const x = t.slice(Math.floor(t.length * k), Math.floor(t.length * k) + 24); return x.length > 12 && !s.includes(x); }); };
 
+/* ── 先に入れてある過去問 ── */
+const KAKO = window.KAKO, ROMAN = ['', 'Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ', 'Ⅴ', 'Ⅵ', 'Ⅶ'];
+const exam = id => KAKO?.exams.find(x => x.id === id);
+const namae = x => `${x.u} ${x.f} ${x.y}年度 英語`;
+/* 短い文で大学名・学部・年度を挙げていれば、過去問の頼みとして読む（貼った問題の長い英文は違う） */
+function tanomi(text) {
+  const t = String(text).normalize('NFKC').replace(/\s+/g, '');
+  if (!KAKO || !t || t.length > 80) return null;
+  const u = Object.keys(KAKO.univ).find(k => KAKO.univ[k].some(a => t.includes(a)));
+  const r = t.match(/令和(\d+|元)/), y = +(t.match(/20\d\d/)?.[0] || (r ? 2018 + (+r[1] || 1) : 0) || (t.match(/(?<!\d)(\d\d)年/) ? 2000 + +t.match(/(?<!\d)(\d\d)年/)[1] : 0));
+  if (!u && !(y && /大学|学部|年度|過去問|解説/.test(t))) return null;
+  const fs = Object.keys(KAKO.fac).filter(k => new RegExp(KAKO.fac[k]).test(t));
+  if (!u) return { y, daigaku: fs.length > 0, hit: [] };
+  /* 一覧にない学部を挙げているときは、同じ年度の別の学部を出さない */
+  const hoka = !fs.length && /[^文]学部|政経|政治経済|国際教養|国教|社学|社会科学|人科|人間科学|教育|理工|スポ科|(?:早稲田|早大|大学)の?[法商]/.test(t);
+  return { y, futatsu: fs.length > 1, hit: hoka ? [] : KAKO.exams.filter(x => x.u === u && (!fs.length || x.f === fs[0]) && (!y || x.y === y)) };
+}
+
 /* ── 解説を画面に出す ── */
 function card(q) {
   const el = document.createElement('section'); el.className = 'eg-card'; el.dataset.id = q.id;
@@ -97,12 +116,12 @@ function card(q) {
   return el;
 }
 const TOG = [['r', '抽象', 'var(--red)'], ['b', '具体', 'var(--blue)'], ['ref', '指示語', 'var(--eg-green)'], ['q', '設問と根拠', 'var(--org)'], ['sig', '論理と対比', 'var(--ink)'], ['ja', '日本語の要約', 'var(--sub)']];
-function kaisetsu(box, raw) {
+function kaisetsu(box, raw, midashi) {
   const it = items(raw), h = of(it, 'head')[0] || {}, P = of(it, 'para'), Q = of(it, 'q'), M = of(it, 'map'), K = of(it, 'kobun'), W = of(it, 'word'), off = { ja: 1 };
-  box.innerHTML = `<h3>${esc(h.title || '解説')}</h3><p class="eg-meta">${h.min ? `目安 ${esc(h.min)}分　` : ''}${esc(h.axis || '')}</p>
+  box.innerHTML = `<h3>${esc(h.title || midashi || '解説')}</h3><p class="eg-meta">${h.min ? `目安 ${esc(h.min)}分　` : ''}${esc(h.axis || '')}</p>
     ${P.length ? `<div class="eg-tgl">${TOG.map(([k, t, c]) => `<button type="button" data-k="${k}" aria-pressed="${!off[k]}"><i style="--c:${c}"></i>${t}</button>`).join('')}</div>
     <p class="eg-meta">オレンジの枠を押すと、その設問へ移ります。★が問われている所、①②が根拠。波線は対比の相手側。</p>
-    <div class="eg-hon no-ja">${P.map((p, i) => `<div class="eg-para">${p.vs ? String(p.vs).split('／').map(v => `<span class="eg-vs">${esc(v)}</span>`).join('') : ''}<p class="eg-en" lang="en"><span class="eg-pn">¶${i + 1}</span>${body(p.en)}</p>${chigau(p) ? '<p class="eg-warn">この段落は、入れた英文と写しがちがうかもしれません。元の問題で確かめてください。</p>' : ''}<p class="eg-ja">${esc(p.ja)}</p></div>`).join('')}</div>` : ''}
+    <div class="eg-hon no-ja">${P.map((p, i) => `<div class="eg-para">${p.vs ? String(p.vs).split('／').map(v => `<span class="eg-vs">${esc(v)}</span>`).join('') : ''}<p class="eg-en" lang="en"><span class="eg-pn">¶${i + 1}</span>${body(p.en)}</p>${!C.kako && chigau(p) ? '<p class="eg-warn">この段落は、入れた英文と写しがちがうかもしれません。元の問題で確かめてください。</p>' : ''}<p class="eg-ja">${esc(p.ja)}</p></div>`).join('')}</div>` : ''}
     ${Q.length ? '<h3>設問を解く</h3><p class="eg-meta">先に自分で考えてから、ヒントを1つずつ開きます。</p><div class="eg-qs"></div>' : ''}
     ${M.length || h.gist ? `<h3>論理の地図と要旨</h3><div class="eg-map">${M.map(m => `${m.arrow ? `<span>${esc(m.arrow)}</span>` : ''}<div class="${m.k === 'b' ? 'eg-cb' : 'eg-cr'}"><b>${esc(m.t)}</b>${esc(m.x)}</div>`).join('')}</div><p>${esc(h.gist || '')}</p>` : ''}
     ${K.length ? `<h3>おさえたい構文</h3><dl class="eg-kobun">${K.map(k => `<dt lang="en">${md(k.a)}</dt><dd>${md(k.b)}</dd>`).join('')}</dl>` : ''}
@@ -120,7 +139,8 @@ let busy = null; /* 返事を待っている間の AbortController */
 const say = (t, ng) => { const e = $('#say-eg'); e.textContent = t || ''; e.classList.toggle('ng', !!ng); };
 const bubble = (who, text = '') => { const d = document.createElement('div'); d.className = 'eg-' + who; d.innerHTML = who === 'ai' ? md(text) : esc(text); $('#eg-log').append(d); return d; };
 function paint() {
-  $('#eg-log').innerHTML = '';
+  if (C.kako) return kakoPaint();
+  $('#eg-log').innerHTML = ''; delete $('#eg-log').dataset.kako;
   if (C.raw) {
     bubble('me', C.q.length > 160 ? C.q.slice(0, 160) + '…' : C.q);
     const d = bubble('kai'); kaisetsu(d, C.raw);
@@ -129,8 +149,38 @@ function paint() {
   }
   form();
 }
+/* 作り足した分で箱を描き直すとき、開いたヒントと答えはそのままにする */
+function egaku(box, raw, midashi) {
+  const mae = [...box.querySelectorAll('.eg-card')].map(c => ({ id: c.dataset.id, n: c.querySelectorAll('.eg-steps li:not(.ans)').length, all: !!c.querySelector('.ans'), miss: [...c.querySelectorAll('.eg-ch button')].findIndex(b => b.classList.contains('miss')) }));
+  kaisetsu(box, raw, midashi);
+  for (const m of mae) {
+    const c = [...box.querySelectorAll('.eg-card')].find(x => x.dataset.id === m.id); if (!c) continue;
+    if (m.all) $('[data-a=all]', c).click(); else for (let i = 0; i < m.n; i++) $('[data-a=next]', c).click();
+    if (m.miss >= 0) c.querySelectorAll('.eg-ch button')[m.miss]?.classList.add('miss');
+  }
+}
+/* 過去問の解説は大問ごとの箱に出す。中身が増えた箱だけを描き直す */
+function kakoPaint() {
+  const x = exam(C.kako.id), log = $('#eg-log');
+  if (!x) { C = { q: '', a: '', raw: '', log: [] }; keep(); return paint(); }
+  if (log.dataset.kako !== x.id) {
+    log.innerHTML = ''; log.dataset.kako = x.id; bubble('me', namae(x) + 'の解説');
+    log.insertAdjacentHTML('beforeend', `<p class="eg-meta">AI が問題冊子を読んで作った解説で、大学の公式解答ではありません。写した英文が元と違う所があるかもしれません。${x.a ? '' : 'この年度は解答が手元にないため、AI が自分で解いています。'}</p>`);
+    for (let n = 1; n <= x.n; n++) log.insertAdjacentHTML('beforeend', `<div class="eg-kai" data-no="${n}"></div>`);
+    C.log.forEach(m => bubble(m.role === 'user' ? 'me' : 'ai', m.content));
+  }
+  let tarinai = false;
+  for (let n = 1; n <= x.n; n++) {
+    const d = $(`[data-no="${n}"]`, log), P = [C.kako.parts[n + '-text'], C.kako.parts[n + '-q']], raw = P.filter(Boolean).join('\n');
+    if (!done(P[0] || '') || !done(P[1] || '')) tarinai = true;
+    if (d.dataset.len !== String(raw.length)) { d.dataset.len = raw.length; if (raw) egaku(d, raw, `大問${ROMAN[n]}`); else d.innerHTML = ''; }
+  }
+  $('[data-a=tsuzuki]', log)?.remove();
+  if (tarinai && !busy) $(`[data-no="${x.n}"]`, log).insertAdjacentHTML('afterend', '<button type="button" class="btn key" data-a="tsuzuki">続きを作る</button>');
+  form();
+}
 function form() {
-  const chat = !!C.raw;
+  const chat = !!(C.raw || C.kako);
   $('#eg-new').hidden = chat; $('#eg-ask').hidden = !chat;
   $('#eg-go').textContent = busy ? '中止する' : '解説する'; $('#eg-send').textContent = busy ? '中止する' : '聞く';
   $('#eg-reset').disabled = !!busy; $('#eg-file').disabled = !!busy;
@@ -185,6 +235,42 @@ async function make(resume) {
     fail(e);
   } finally { clearInterval(tick); busy = null; d.remove(); keep(); paint(); }
 }
+/* 過去問の解説を出す。残してある分を読み、まだない所は順に作り足す（作るのは最初の1人だけ）。end の行があれば完成 */
+const sleep = (ms, signal) => new Promise((ok, ng) => { const t = setTimeout(ok, ms); signal.addEventListener('abort', () => { clearTimeout(t); ng({ code: 'cancelled' }); }, { once: true }); });
+async function kakomon(x, tsuzuki) {
+  if (!await ready()) return;
+  if (AI.S.how !== 'relay') return say('過去問の解説は、生徒用のページで使えます。', true);
+  let back = () => {};
+  if (!tsuzuki) { try { back = AI.kaisu.take(); } catch (e) { return say(AI.say(e), true); } C = { q: C.q, a: '', raw: '', log: [], kako: { id: x.id, parts: {} } }; }
+  busy = new AbortController(); const { signal } = busy; kakoPaint(); wait('解説を読み込んでいます…');
+  let tick;
+  try {
+    const yomu = async () => Object.assign(C.kako.parts, (await AI.kako({ action: 'get', id: x.id }, { signal })).parts);
+    await yomu(); kakoPaint(); keep();
+    for (let no = 1; no <= x.n; no++) for (const part of ['q', 'text']) {
+      const k = `${no}-${part}`, nani = `大問${ROMAN[no]}の${part === 'q' ? '設問' : '本文'}`, ima = () => C.kako.parts[k] || '';
+      for (let kai = 0, machi = 0; !done(ima());) {
+        const t0 = Date.now(), show = () => say(`${nani}の解説を作っています… ${Math.round((Date.now() - t0) / 1000)}秒（全部で${x.n}大問。この年度を最初に開いた人の分だけ作るので、次の人にはすぐ出ます）`);
+        show(); tick = setInterval(show, 1000);
+        try {
+          const t = matome(await AI.kako({ action: 'make', id: x.id, no, part }, { signal }));
+          if (++kai > 12 || (!done(t) && kazu(t) <= kazu(ima()))) throw { code: 'empty_completion' };
+          C.kako.parts[k] = t;
+        } catch (e) { if (e.code !== 'busy' || ++machi > 30) throw e; clearInterval(tick); say(`${nani}は、ほかの人の画面で作っている所です。少し待ちます…`); await sleep(12000, signal); await yomu(); }
+        finally { clearInterval(tick); }
+        kakoPaint(); keep();
+      }
+    }
+    say('');
+  } catch (e) {
+    /* 何も出せなかったときは、入力の画面に戻す（次に押したときは、また1回と数える） */
+    if (!Object.keys(C.kako.parts).length) { back({ code: e.code }); C = { q: C.q, a: '', raw: '', log: [] }; }
+    fail(e);
+  } finally { clearInterval(tick); busy = null; keep(); paint(); }
+}
+/* 過去問の質問は、解説と冊子を中継の側で付ける。ここから送るのはやりとりだけ */
+const kakoTurns = text => { const log = [...C.log, { role: 'user', content: text }]; while (log.length > 1 && (log.length > 19 || log.reduce((s, m) => s + m.content.length, 0) > 30000)) log.splice(0, 2); return log; };
+
 /* そのあとの質問。長くなったら古いやりとりから落とす。本文の写しは、長いときは送らない */
 function turns(text) {
   const head = first(), light = items(C.raw).map(x => { const { en, ...y } = x; return JSON.stringify(y); }).join('\n');
@@ -200,7 +286,8 @@ async function send(text) {
   busy = new AbortController(); form(); wait('考えています…'); $('#eg-toi').value = '';
   const me = bubble('me', text), d = bubble('ai', '…');
   try {
-    const t = await ask(turns(text), { signal: busy.signal, on: s => { if (!/^\s*【/.test(s)) d.innerHTML = md(s); } });
+    const o = { signal: busy.signal, on: s => { if (!/^\s*【/.test(s)) d.innerHTML = md(s); } };
+    const t = C.kako ? await AI.kako({ action: 'ask', id: C.kako.id, turns: kakoTurns(text) }, o) : await ask(turns(text), o);
     d.innerHTML = md(t); C.log.push({ role: 'user', content: text }, { role: 'assistant', content: t }); say(''); keep();
   } catch (e) { back(e); me.remove(); d.remove(); $('#eg-toi').value = text; fail(e); }
   busy = null; form();
@@ -228,14 +315,31 @@ $('#eg-q').oninput = e => { C.q = e.target.value; keep(); }; $('#eg-a').oninput 
 $('#eg-file').onchange = e => { photos(e.target.files).finally(() => { e.target.value = ''; }); };
 $('#eg-new').onsubmit = e => {
   e.preventDefault(); if (busy) return busy.abort();
+  const r = tanomi(C.q);
+  if (r) {
+    if (r.daigaku) return say('大学名も入れてください。', true);
+    if (r.futatsu) return say('学部は1つずつ指定してください。', true);
+    if (r.hit.length === 1) return kakomon(r.hit[0]);
+    if (r.hit.length > 1) return say(r.y ? '学部も入れてください。' : `年度も入れてください。入っている年度は、${[...new Set(r.hit.map(x => x.y))].join('、')}です。`, true);
+    return say('その過去問はまだ入っていません。問題の文章を貼るか、写真を選んでください。', true);
+  }
   const n = C.q.trim().length;
   if (n < 30) return say('英語の問題を入れてください。本文と設問を、そのまま貼るか、写真を選びます。', true);
   if (n + C.a.length > MAX) return say(`長すぎます。いま${n + C.a.length}字です。${MAX}字までにしてください。`, true);
-  C.q = C.q.trim(); C.raw = ''; C.log = []; make();
+  C.q = C.q.trim(); C.raw = ''; C.log = []; delete C.kako; make();
 };
 $('#eg-ask').onsubmit = e => { e.preventDefault(); if (busy) return busy.abort(); const t = $('#eg-toi').value.trim(); if (t) send(t); };
 $('#eg-toi').onkeydown = e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); $('#eg-ask').requestSubmit(); } };
-$('#eg-log').addEventListener('click', e => { if (e.target.closest('[data-a=tsuzuki]') && !busy) make(true); });
+$('#eg-log').addEventListener('click', e => { if (e.target.closest('[data-a=tsuzuki]') && !busy) { if (C.kako) kakomon(exam(C.kako.id), true); else make(true); } });
 $('#eg-reset').onclick = () => { if (!confirm('この解説と質問を消して、新しい問題を入れます。よいですか。')) return; C = { q: '', a: '', raw: '', log: [] }; keep(); $('#eg-q').value = $('#eg-a').value = $('#eg-toi').value = ''; $('#eg-mado').innerHTML = ''; say(''); paint(); scrollTo(0, 0); };
 paint();
+
+/* 入っている過去問の一覧（生徒版だけ）。年度を押すと、頼みの文が入力欄に入る */
+if (KAKO) AI.ready.then(() => {
+  const box = $('#eg-kako'); if (!box || AI.S.how !== 'relay') return;
+  box.innerHTML = '<p class="lb">入っている過去問</p><p class="small">年度を押して「解説する」を押すと出ます。ほかの過去問は、下の欄に問題を貼るか、写真で入れてください。</p>'
+    + [...new Set(KAKO.exams.map(x => `${x.u} ${x.f}`))].map(g => `<div class="eg-kg"><b>${esc(g)}</b>${KAKO.exams.filter(x => `${x.u} ${x.f}` === g).map(x => `<button type="button" class="btn" data-id="${esc(x.id)}">${x.y}</button>`).join('')}</div>`).join('');
+  box.hidden = false;
+  box.onclick = e => { const x = exam(e.target.closest('[data-id]')?.dataset.id); if (!x || busy) return; const q = $('#eg-q'); q.value = C.q = `${x.u}${x.f}${x.y}年度の解説を作って`; keep(); say('「解説する」を押すと出ます。'); $('#eg-go').scrollIntoView({ block: 'nearest' }); $('#eg-go').focus(); };
+});
 }
