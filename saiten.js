@@ -335,7 +335,7 @@ function zuReady() {
     if (zuBusy) return zuBusy.abort();
     const text = $('#z-text').value.trim(), bad = ZUAI.check(text);
     if (bad) return say('z', bad, true);
-    if (!aikotoba()) return say('z', '先に「採点」の画面で、合言葉と確認のしるしを入れてください。', true);
+    if (!aikotoba()) return say('z', '先に「小論文」の画面で、合言葉と確認のしるしを入れてください。', true);
     let back; try { back = AI.kaisu.take(); } catch (e) { return say('z', AI.say(e), true); }
     zuBusy = new AbortController(); make.textContent = '中止'; say('z', '図を作っています。1〜2分かかります。');
     try { const d = await ZUAI.passage(text, { signal: zuBusy.signal }); ZUAI.keep(d); k.hidden = false; say('z', 'できました。'); if (!$('#z-mine').hidden) zuOpen(d); }
@@ -398,7 +398,7 @@ function route(first) {
   const x = X(), v = h === 'eigo' ? 'eigo' : !h || /^(saiten|20\d\d-\d)/.test(h) ? 'saiten' : x.blocks ? 'kaisetsu' : 'zu', moved = v !== now, zu = v === 'zu' || v === 'kaisetsu'; now = v;
   if (ID() !== was) { save(); $('#hand').hidden = true; $('#auto').hidden = false; say('go', ''); say('kotae', ''); }
   for (const s of new Set(Object.values(VIEW).flat())) $(s).hidden = !VIEW[v].includes(s);
-  on($('#to-saiten'), v === 'saiten'); on($('#to-zu'), zu); on($('#to-eigo'), v === 'eigo'); $('#nen').hidden = v === 'eigo'; $('#to-saiten').href = `#${ID()}`; $('#to-zu').href = `#${S.y}-zu`;
+  on($('#to-sho'), v !== 'eigo'); on($('#to-saiten'), v === 'saiten'); on($('#to-zu'), zu); on($('#to-eigo'), v === 'eigo'); $('#nen').hidden = $('#ko').hidden = v === 'eigo'; $('#to-sho').href = $('#to-saiten').href = `#${ID()}`; $('#to-zu').href = `#${S.y}-zu`;
   $$('#nen a').forEach(a => { a.href = `#${a.dataset.y}-${zu ? 'zu' : S.k}`; on(a, a.dataset.y === S.y, 'true'); });
   [1, 2].forEach(k => { $('#tab' + k).href = `#${S.y}-${k}`; on($('#tab' + k), k === S.k); });
   $('#z-mine').hidden = !zu || AI.S.how === 'hand'; $('.z-next').hidden = false;

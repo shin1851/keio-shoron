@@ -15,11 +15,15 @@
 
 /* 見出しと、年度の列 */
 .site .w{display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:clamp(14px,2.6vw,34px);align-items:center;padding-block:clamp(10px,1.6vw,18px) 0}
-.site .logo{grid-row:1/3;align-self:center;border-radius:13%}.site .kei{width:clamp(58px,10vw,122px)}
+.site .logo{grid-row:1/4;align-self:center;border-radius:13%}.site .kei{width:clamp(58px,10vw,122px)}
 .site .na{font-weight:900;font-size:17px;line-height:1.35;word-break:auto-phrase}
 .omo{display:flex;gap:4px}
 .omo a{border-radius:8px;padding:10px 18px;font-weight:700;font-size:16px;line-height:24px;white-space:nowrap;text-decoration:none}
 .omo a[aria-current]{background:var(--ink);color:var(--bg)}
+/* 小論文の中の切り替え（採点・読解の図）。上の見出しより一段小さく、枠だけで示す */
+.ko{grid-column:2/4;display:flex;gap:8px;margin-top:8px}
+.ko a{display:flex;align-items:center;min-height:40px;padding:2px 18px;border:1.5px solid var(--rule);border-radius:999px;font-weight:700;font-size:15px;white-space:nowrap;text-decoration:none}
+.ko a[aria-current]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
 .nen{grid-column:2/4;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:12px 8px;margin-top:8px}
 .nen a{border-top:3px solid var(--rule);padding:6px 0 4px;color:var(--sub);text-decoration:none;line-height:1.35;white-space:nowrap}
 .nen b{display:block;font:700 clamp(24px,2.7vw,33px)/1.12 var(--min)}.nen span{font-size:14px;font-weight:700}
@@ -219,7 +223,7 @@
 
 @media(max-width:1000px){.kami,.kaeshi{grid-template-columns:minmax(0,1fr);grid-template-rows:none}.kami{grid-template-areas:"t" "k" "a" "g" "d"}.kaeshi{grid-template-areas:"t" "r" "g" "s";row-gap:12px}.kaeshi .a2{margin-bottom:0}.genko{position:static}.sheet{--c:clamp(22px,calc((100cqw - 40px)/(var(--n)*1.43 - .43)),30px);margin-right:auto}.kj li{grid-template-columns:minmax(0,1fr)}
 .a1{min-height:0;contain:none}.hon{flex:none;max-height:340px;overflow:hidden;position:relative}.hon::after{content:"";position:absolute;inset:auto 0 0;height:110px;background:linear-gradient(#0000,var(--bg))}.open .hon{max-height:none}.open .hon::after{display:none}#hiraku{display:inline-grid;margin-top:8px}}
-@media(max-width:700px){.site .w{grid-template-columns:auto minmax(0,1fr)}.site .logo{grid-row:1}.site .na{font-size:18px}.omo{grid-column:1/3;margin-top:10px}.omo a{flex:1;padding-inline:4px;text-align:center}.omo a:not([aria-current]){background:var(--soft)}.nen{grid-column:1/3;grid-template-columns:repeat(4,minmax(0,1fr));margin-top:14px}.desk>.w{padding-inline:8px}.tabs{padding-inline:8px}.tabs a{flex:1;padding-inline:10px;text-align:center}.genko{margin-inline:-14px;padding-inline:8px}.hon{padding:8px 12px 14px 8px;font-size:16px}.hon p{padding-left:30px}.hai{flex-wrap:wrap}.hai span{flex-basis:calc(50% - 3px)}.wait .kei{width:80px}.ikasu .ans>div{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:700px){.site .w{grid-template-columns:auto minmax(0,1fr)}.site .logo{grid-row:1}.site .na{font-size:18px}.omo{grid-column:1/3;margin-top:10px}.omo a{flex:1;padding-inline:4px;text-align:center}.omo a:not([aria-current]){background:var(--soft)}.ko{grid-column:1/3;margin-top:10px}.ko a{flex:1;justify-content:center}.nen{grid-column:1/3;grid-template-columns:repeat(4,minmax(0,1fr));margin-top:14px}.desk>.w{padding-inline:8px}.tabs{padding-inline:8px}.tabs a{flex:1;padding-inline:10px;text-align:center}.genko{margin-inline:-14px;padding-inline:8px}.hon{padding:8px 12px 14px 8px;font-size:16px}.hon p{padding-left:30px}.hai{flex-wrap:wrap}.hai span{flex-basis:calc(50% - 3px)}.wait .kei{width:80px}.ikasu .ans>div{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){.kei::after,.go.mae::after,.sheet .kaku::after,.new .ten :is(b,path),.new .akas li{animation:none}.kei s{animation:none;transform:scale(1)}#hello,#hello>*{transition:none;animation:none}}
 
 #z-mine{margin-block:22px}#z-mine summary{cursor:pointer;font-weight:700;min-height:44px;line-height:44px}
