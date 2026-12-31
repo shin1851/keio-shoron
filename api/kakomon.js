@@ -107,7 +107,8 @@ ${about}
 - 本文のない大問なら、para と kobun は書きません。`;
 }
 
-const image = b => ({ type: 'image', source: { type: 'base64', media_type: b[0] === 0x89 ? 'image/png' : b[0] === 0xff ? 'image/jpeg' : 'image/gif', data: b.toString('base64') } });
+/* 画像の種類は中身の先頭で見分ける。東進の画像は、名前が .gif でも中身が PNG や WebP のことがある */
+const image = b => ({ type: 'image', source: { type: 'base64', media_type: b[0] === 0x89 ? 'image/png' : b[0] === 0xff ? 'image/jpeg' : b[0] === 0x52 ? 'image/webp' : 'image/gif', data: b.toString('base64') } });
 /* 冊子の PDF と解答の画像。no があればその大問の解答だけ */
 async function material(x, no) {
   const chunks = await Promise.all(Array.from({ length: x.p }, (_, i) => read(`kako/${x.id}/q.pdf.${i}`)));
