@@ -90,8 +90,8 @@ function tanomi(text) {
   const t = String(text).normalize('NFKC').replace(/\s+/g, ''), tl = t.toLowerCase();
   if (!KAKO || !t || (t.replace(/sfc/gi, '').match(/[a-z]/gi)?.length || 0) > t.length * .3) return null;
   const u = Object.keys(KAKO.univ).find(k => KAKO.univ[k].some(a => tl.includes(a)));
-  const g = t.match(/(令和|平成)(\d+|元)/), ni = t.match(/(?<!\d)(\d\d)年(?![分間])/);
-  const y = +(t.match(/20\d\d/)?.[0] || (g ? (g[1] === '令和' ? 2018 : 1988) + (+g[2] || 1) : 0) || (ni ? 2000 + +ni[1] : 0));
+  const g = t.match(/(令和|平成|昭和)(\d+|元)/), ni = t.match(/(?<!\d)(\d\d)年(?![分間])/);
+  const y = +(t.match(/(?:19[89]|20\d)\d/)?.[0] || (g ? { 令和: 2018, 平成: 1988, 昭和: 1925 }[g[1]] + (+g[2] || 1) : 0) || (ni ? 2000 + +ni[1] : 0)); /* 1980・90年代も年度として読み、「まだ入っていません」と答える */
   if (t.length > 80 && !(y && /解説|過去問/.test(t))) return null; /* 長い文は、年度と「解説」か「過去問」があるときだけ（和文英訳の問題などと分ける） */
   if (!u && !(y && /大学|学部|年度|過去問|解説/.test(t))) return null;
   const fs = Object.keys(KAKO.fac).filter(k => new RegExp(KAKO.fac[k]).test(t));
@@ -162,10 +162,14 @@ function egaku(box, raw, midashi) {
     if (m.miss >= 0) c.querySelectorAll('.eg-ch button')[m.miss]?.classList.add('miss');
   }
 }
-/* 解答が手元にない大問があれば、そう書く */
+/* 公式の解答がない大問と、問題データの欠けがあれば、そう書く */
 function nashi(x) {
+  const dai = L => L.length === x.n ? 'この年度' : `大問${L.map(n => ROMAN[n]).join('・')}`;
   const nai = Array.from({ length: x.n }, (_, i) => i + 1).filter(n => !(x.a === true || (Array.isArray(x.a) && x.a.includes(n))));
-  return !nai.length ? '' : `${nai.length === x.n ? 'この年度' : `大問${nai.map(n => ROMAN[n]).join('・')}`}は解答が手元にないため、AI が自分で解いています。`;
+  const own = nai.filter(n => x.k?.[n]), hoka = nai.filter(n => !x.k?.[n]);
+  return (own.length ? `${dai(own)}は公式の解答がないため、AI が前もって解いた答えを使っています。` : '')
+    + (hoka.length ? `${dai(hoka)}は解答が手元にないため、AI が自分で解いています。` : '')
+    + Object.entries(x.kake || {}).map(([n, s]) => `大問${ROMAN[n]}の${s}。`).join('');
 }
 /* 過去問の解説は大問ごとの箱に出す。中身が増えた箱だけを描き直す */
 function kakoPaint() {

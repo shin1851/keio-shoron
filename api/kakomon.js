@@ -24,6 +24,9 @@ const keys = x => Array.from({ length: x.n }, (_, i) => [`${i + 1}-q`, `${i + 1}
 const saved = async x => Object.fromEntries((await Promise.all(keys(x).map(async k => [k, await text(partPath(x, k))]))).filter(([, v]) => v));
 const kazoe = x => Array.from({ length: x.n }, (_, i) => i + 1);
 const aru = (x, n) => x.a === true || (Array.isArray(x.a) && x.a.includes(n)); /* その大問の解答があるか。年度によっては一部だけ */
+/* 公式の解答がない大問は、AI が前もって解いた答え x.k[大問] = [最初の番号, 番号の並び（- は問題がない）] を使う */
+const jisaku = (x, n) => { const [s, a] = x.k?.[n] || []; return a ? [...a].map((v, i) => v === '-' ? '' : `[${s + i}]${v}`).filter(Boolean).join(' ') : ''; };
+const kake = (x, n) => x.kake?.[n] ? `冊子のデータには欠けがあります。大問${ROMAN[n]}の${x.kake[n]}。欠けている設問は書かず、欠けている本文は推測で補いません。` : '';
 /* 返事から JSON の行を読む。grade.js の read と同じ */
 function lines(t) {
   const text = String(t || ''), out = []; let d = 0, from = 0, str = false;
@@ -83,7 +86,7 @@ const hani = (x, no) => x.n === 1 ? '冊子の大問は1つだけです（冊子
 
 /* 大問1つ分の「設問」か「本文」の頼み方 */
 function task(x, no, part, qs) {
-  const r = ROMAN[no], kagi = aru(x, no), about = `添付は${x.u} ${x.f} ${x.y}年度の英語の問題冊子${kagi ? `と、大問${r}の解答の画像です` : `です。大問${r}の解答はありません`}。${hani(x, no)}冊子に「問題訂正」の紙があれば、直した後の内容で扱います。`;
+  const r = ROMAN[no], kagi = aru(x, no), own = jisaku(x, no), about = `添付は${x.u} ${x.f} ${x.y}年度の英語の問題冊子${kagi ? `と、大問${r}の解答の画像です` : `です。大問${r}の${own ? '公式の' : ''}解答はありません`}。${hani(x, no)}冊子に「問題訂正」の紙があれば、直した後の内容で扱います。${kake(x, no)}`;
   if (part === 'q') return `${RULES}
 
 # 今回の分担（設問）
@@ -93,7 +96,11 @@ ${about}
 - id は冊子の設問番号（1、15 など。「問」や括弧は付けない）。番号のない設問（要約など）は「${no}-1」とします。
 - at は根拠の段落を「¶3」のように書きます。段落は、この大問の本文を上から数えます（(A)(B) に分かれていても通して数えます）。
 - 選択肢が5つ以上ある設問（共通の語群から選ぶ形など）は、ch に正解と、まぎらわしいもの2〜3個だけを書きます。
-${kagi ? '- 解答の画像の答えを正解とします。解答例の英文や、画像にある解説の文はそのまま写さず、同じ内容を自分の言葉で書きます。' : '- 解答がないので自分で解き、ex の終わりに「（解答なしで解いた答え）」と書きます。'}`;
+${kagi ? '- 解答の画像の答えを正解とします。解答例の英文や、画像にある解説の文はそのまま写さず、同じ内容を自分の言葉で書きます。'
+    : own ? `- 公式の解答がないので、AI が前もって解いた次の答えを正解とします（[設問番号] の後ろが、選ぶ番号）: ${own}
+- ただし公式の解答ではありません。本文から見て明らかに違うときは、ex にその理由を書いて、正しい答えを示します。
+- ex の終わりに「（公式の解答ではなく、AI が解いた答え）」と書きます。`
+      : '- 解答がないので自分で解き、ex の終わりに「（解答なしで解いた答え）」と書きます。'}`;
   const ids = lines(qs).filter(l => l.type === 'q').map(q => `${q.id}（${q.at || ''}、答え ${q.ok || q.ans || ''}）`).join('、');
   return `${RULES}
 
@@ -185,8 +192,8 @@ async function make(env, x, no, part, send) {
 /* 解説を出したあとの質問 */
 async function answer(env, x, turns, send) {
   const light = Object.values(await saved(x)).flatMap(lines).filter(o => o.type !== 'end').map(({ en, ...o }) => JSON.stringify(o)).join('\n');
-  const dai = kazoe(x).filter(n => aru(x, n));
-  const first = [...await material(x), { type: 'text', cache_control: { type: 'ephemeral' }, text: `添付は${x.u} ${x.f} ${x.y}年度の英語の問題冊子${dai.length === x.n ? 'と解答の画像' : dai.length ? `と、大問${dai.map(n => ROMAN[n]).join('・')}の解答の画像` : ''}です。生徒の画面には、次の解説を出しています。
+  const dai = kazoe(x).filter(n => aru(x, n)), own = kazoe(x).filter(n => jisaku(x, n)).map(n => `大問${ROMAN[n]}: ${jisaku(x, n)}\n`).join('');
+  const first = [...await material(x), { type: 'text', cache_control: { type: 'ephemeral' }, text: `添付は${x.u} ${x.f} ${x.y}年度の英語の問題冊子${dai.length === x.n ? 'と解答の画像' : dai.length ? `と、大問${dai.map(n => ROMAN[n]).join('・')}の解答の画像` : ''}です。${own ? `公式の解答がない大問は、AI が前もって解いた次の答えを使っています（公式の解答ではありません）。\n${own}` : ''}${kazoe(x).map(n => kake(x, n)).join('')}生徒の画面には、次の解説を出しています。
 ${light || '（まだありません）'}
 これから生徒がこの問題について質問します。ふつうの日本語で短くはっきり答え、本文のどこを根拠にするかを示してください。画面では表や見出しが崩れるので、Markdown の表、#、>、\`\`\` は使いません。大事な語は **太字** にしてよいです。` }];
   const stop = await claude(env, { max_tokens: 8000, output_config: { effort: 'medium' }, messages: [{ role: 'user', content: first }, { role: 'assistant', content: 'わかりました。質問をどうぞ。' }, ...turns] }, send);
