@@ -91,7 +91,7 @@ function tanomi(text) {
   if (!KAKO || !t || (t.replace(/sfc/gi, '').match(/[a-z]/gi)?.length || 0) > t.length * .3) return null;
   const u = Object.keys(KAKO.univ).find(k => KAKO.univ[k].some(a => tl.includes(a)));
   const g = t.match(/(令和|平成|昭和)(\d+|元)/), ni = t.match(/(?<!\d)(\d\d)年(?![分間])/);
-  const y = +(t.match(/(?:19[89]|20\d)\d/)?.[0] || (g ? { 令和: 2018, 平成: 1988, 昭和: 1925 }[g[1]] + (+g[2] || 1) : 0) || (ni ? 2000 + +ni[1] : 0)); /* 1980・90年代も年度として読み、「まだ入っていません」と答える */
+  const y = +(t.match(/(?:19[89]|20\d)\d/)?.[0] || (g ? { 令和: 2018, 平成: 1988, 昭和: 1925 }[g[1]] + (+g[2] || 1) : 0) || (ni ? (+ni[1] >= 80 ? 1900 : 2000) + +ni[1] : 0)); /* 1980・90年代も年度として読む（2けたの 80〜99 は 1900 年代）。入っていない年度には「まだ入っていません」と答える */
   if (t.length > 80 && !(y && /解説|過去問/.test(t))) return null; /* 長い文は、年度と「解説」か「過去問」があるときだけ（和文英訳の問題などと分ける） */
   if (!u && !(y && /大学|学部|年度|過去問|解説/.test(t))) return null;
   const fs = Object.keys(KAKO.fac).filter(k => new RegExp(KAKO.fac[k]).test(t));
